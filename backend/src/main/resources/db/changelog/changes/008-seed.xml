@@ -2,9 +2,9 @@
 <!--
  ============================================================================
  TICKET-ADV017 — Seed data (counterparties, instruments, sample trades, users)
- WHAT:    Loads CSV files baked into the JAR.
+ WHAT:    Loads CSV files baked into the JAR, and generates trades deterministically.
  HOW:     <loadData> reads from classpath — paths are relative to the
-          changeSet file. CSV headers must match column names.
+          changeSet file. CSV headers must match column names. Trades use generate_series.
  WHY:     The student copy ships an empty DB; the trainer copy ships seeded
           data so demos work the moment the app boots.
  OBSERVE: SELECT count(*) FROM counterparties → 10. trades → 500.
@@ -116,6 +116,57 @@
             <sql>DELETE FROM users;</sql>
         </rollback>
 
+    </changeSet>
+
+    <!-- Seed trades and recon breaks using Postgres deterministic generation -->
+<changeSet id="008-seed-trades" author="trainer" context="dev,test">
+        <preConditions onFail="MARK_RAN">
+            <sqlCheck expectedResult="0">
+                SELECT COUNT(*) FROM trades
+            </sqlCheck>
+        </preConditions>
+        <sql splitStatements="true">
+            -- 500 trades spread across 4 months (April–July 2026)
+            INSERT INTO trades (trade_ref, instrument_id, counterparty_id, asset_class, side, quantity, price, trade_date, status)
+            SELECT
+                'TRD-2026-' || LPAD(n::TEXT, 6, '0')                      AS trade_ref,
+                ((n - 1) % 15) + 1                                        AS instrument_id,
+                1 + (n % 10)                                              AS counterparty_id,
+                (ARRAY['EQUITY','FIXED_INCOME','FX','COMMODITY','DERIVATIVE'])[1 + (n % 5)] AS asset_class,
+                (ARRAY['BUY','SELL'])[1 + (n % 2)]                        AS side,
+                ROUND((random() * 10000 + 1)::NUMERIC, 4)                 AS quantity,
+                ROUND((random() * 500 + 1)::NUMERIC, 4)                   AS price,
+                DATE '2026-04-01' + (n % 120) * INTERVAL '1 day'          AS trade_date,
+                (ARRAY['PENDING','MATCHED','UNMATCHED','DISPUTED','MATCHED','MATCHED'])[1 + (n % 6)] AS status
+            FROM generate_series(1, 500) AS n;
+
+            -- A handful of breaks against the unmatched/disputed trades
+INSERT INTO recon_breaks
+(
+    trade_id,
+    trade_date,
+    discrepancy_type,
+    status
+)
+SELECT
+    id,
+    trade_date,
+    (ARRAY[
+        'PRICE_MISMATCH',
+        'QUANTITY_MISMATCH',
+        'DATE_MISMATCH'
+    ])[1 + (id % 3)],
+    'OPEN'
+FROM trades
+WHERE status IN ('UNMATCHED', 'DISPUTED')
+LIMIT 30;
+        </sql>
+        <rollback>
+            <sql>
+                DELETE FROM recon_breaks;
+                DELETE FROM trades;
+            </sql>
+        </rollback>
     </changeSet>
 
 </databaseChangeLog>
