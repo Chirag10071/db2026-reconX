@@ -1,3 +1,4 @@
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/exception/ReconExceptionTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/BondTradeTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/DerivativeTradeTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/EquityTradeTest.java
