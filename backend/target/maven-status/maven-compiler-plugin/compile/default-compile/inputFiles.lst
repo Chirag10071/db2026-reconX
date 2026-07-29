@@ -54,6 +54,8 @@
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/security/JwtTokenProvider.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/security/SecurityConfig.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/InstrumentService.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconSummary.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconSummaryCollector.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconciliationEngine.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeAnalyticsService.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeService.java
