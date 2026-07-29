@@ -1,5 +1,9 @@
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/BondTradeTest.java
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/DerivativeTradeTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/EquityTradeTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/FXTradeTest.java
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/MoneyTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/ReconciliationRuleTest.java
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/TradeFactoryTest.java
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/TradeRefTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/ReconciliationEngineTest.java
