@@ -1,6 +1,7 @@
 package com.dbtraining.reconx.service;
 
 import com.dbtraining.reconx.model.EquityTrade;
+import com.dbtraining.reconx.model.Side;
 import com.dbtraining.reconx.model.TradeType;
 import org.springframework.stereotype.Service;
 
@@ -14,7 +15,7 @@ import java.util.stream.Collectors;
  * Trade Analytics Service
  * 
  * WHAT:    Provides single-pass aggregated analytics on trade collections
- *          grouped by counterparty and instrument using Streams and Collectors.
+ *          grouped by counterparty, instrument, and P&L using Streams and Collectors.
  * ============================================================================
  */
 @Service
@@ -60,6 +61,28 @@ public class TradeAnalyticsService {
                 Map.Entry::getKey,
                 e -> e.getValue().stream().collect(new VwapCollector())
         ));
+    }
+
+    /**
+     * Computes summed P&L per instrument symbol from a list of equity trades.
+     * 
+     * @param equityTrades the list of equity trades
+     * @return a map keyed by instrument symbol containing summed P&L
+     */
+    public Map<String, BigDecimal> pnlByInstrument(List<EquityTrade> equityTrades) {
+        if (equityTrades == null || equityTrades.isEmpty()) {
+            return Map.of();
+        }
+        return equityTrades.stream().collect(Collectors.groupingBy(
+                EquityTrade::instrumentSymbol,
+                Collectors.mapping(this::pnl,
+                        Collectors.reducing(BigDecimal.ZERO, BigDecimal::add))
+        ));
+    }
+
+    private BigDecimal pnl(EquityTrade t) {
+        BigDecimal abs = t.price().multiply(t.quantity());
+        return t.side() == Side.SELL ? abs : abs.negate();
     }
 
     private long counterpartyIdOf(TradeType t) {

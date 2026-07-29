@@ -91,10 +91,39 @@ class TradeAnalyticsServiceTest {
                 .counterpartyId(1L)
                 .build();
 
-        // VWAP = (100*100 + 300*200) / (100 + 300) = (10000 + 60000) / 400 = 70000 / 400 = 175.0000
         Map<String, BigDecimal> vwapMap = analyticsService.vwapByInstrument(List.of(t1, t2));
 
         assertThat(vwapMap).hasSize(1);
         assertThat(vwapMap.get("AAPL")).isEqualByComparingTo(new BigDecimal("175.0000"));
+    }
+
+    @Test
+    void pnlByInstrument_calculatesMixedPnlCorrectly() {
+        EquityTrade t1 = EquityTrade.builder()
+                .tradeRef(TradeRef.of("EQU-20260603-0020"))
+                .instrumentSymbol("AAPL")
+                .quantity(new BigDecimal("100"))
+                .price(new BigDecimal("150"))
+                .currency("USD")
+                .side(Side.BUY)
+                .tradeDate(LocalDate.now())
+                .counterpartyId(1L)
+                .build();
+
+        EquityTrade t2 = EquityTrade.builder()
+                .tradeRef(TradeRef.of("EQU-20260603-0021"))
+                .instrumentSymbol("AAPL")
+                .quantity(new BigDecimal("50"))
+                .price(new BigDecimal("160"))
+                .currency("USD")
+                .side(Side.SELL)
+                .tradeDate(LocalDate.now())
+                .counterpartyId(1L)
+                .build();
+
+        Map<String, BigDecimal> pnlMap = analyticsService.pnlByInstrument(List.of(t1, t2));
+
+        assertThat(pnlMap).hasSize(1);
+        assertThat(pnlMap.get("AAPL")).isEqualByComparingTo(new BigDecimal("-7000"));
     }
 }
