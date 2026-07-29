@@ -64,8 +64,10 @@ public final class EquityTrade implements TradeType {
 
     @Override
     public boolean equals(Object o) {
+        
         if (this == o) return true;
-        if (!(o instanceof EquityTrade that)) return false;
+        if (o == null || getClass() != o.getClass()) return false;
+        EquityTrade that = (EquityTrade) o;
         return Objects.equals(tradeRef, that.tradeRef);
     }
 
