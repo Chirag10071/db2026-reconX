@@ -49,6 +49,21 @@ class ReconciliationEngineTest {
         assertThat(out.get(0).status()).isEqualTo(ReconResult.Status.MATCHED);
     }
 
+    @Test
+    @DisplayName("internal trade with no matching external trade returns BREAK with MISSING_EXTERNAL reason")
+    void testReconcile_missingCounterpartyTrade_returnsBreak() {
+        // given
+        EquityTrade internal = equity("EQU-20260603-0003", "100.00", "1000");
+
+        // when
+        List<ReconResult> out = engine.reconcile(List.of(internal), List.of(), ReconciliationRule.EXACT);
+
+        // then
+        assertThat(out).hasSize(1);
+        assertThat(out.get(0).status()).isEqualTo(ReconResult.Status.BREAK);
+        assertThat(out.get(0).discrepancyType()).isEqualTo("MISSING_EXTERNAL");
+    }
+
     private EquityTrade equity(String ref, String price, String qty) {
         return EquityTrade.builder()
                 .tradeRef(TradeRef.of(ref))
