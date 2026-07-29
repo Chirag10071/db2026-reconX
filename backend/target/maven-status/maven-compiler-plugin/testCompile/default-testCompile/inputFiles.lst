@@ -7,4 +7,5 @@
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/ReconciliationRuleTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/TradeFactoryTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/TradeRefTest.java
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/TradeTypeOrderingTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/ReconciliationEngineTest.java

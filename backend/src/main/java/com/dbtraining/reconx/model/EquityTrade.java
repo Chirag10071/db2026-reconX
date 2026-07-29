@@ -17,22 +17,22 @@ public final class EquityTrade implements TradeType {
     private final long counterpartyId;
 
     private EquityTrade(Builder b) {
-        this.tradeRef         = b.tradeRef;
+        this.tradeRef       = b.tradeRef;
         this.instrumentSymbol = b.instrumentSymbol;
-        this.quantity         = b.quantity;
-        this.price            = b.price;
-        this.currency         = b.currency;
-        this.side             = b.side;
-        this.tradeDate        = b.tradeDate;
-        this.counterpartyId   = b.counterpartyId;
+        this.quantity       = b.quantity;
+        this.price          = b.price;
+        this.currency       = b.currency;
+        this.side           = b.side;
+        this.tradeDate      = b.tradeDate;
+        this.counterpartyId = b.counterpartyId;
     }
 
     public static Builder builder() { return new Builder(); }
 
-    @Override public TradeRef tradeRef()    { return tradeRef; }
-    @Override public LocalDate tradeDate()  { return tradeDate; }
-    @Override public AssetClass assetClass(){ return AssetClass.EQUITY; }
-    @Override public Money notional()       { return new Money(quantity.multiply(price), currency); }
+    @Override public TradeRef tradeRef()     { return tradeRef; }
+    @Override public LocalDate tradeDate()   { return tradeDate; }
+    @Override public AssetClass assetClass() { return AssetClass.EQUITY; }
+    @Override public Money notional()        { return new Money(price.multiply(quantity), currency); }
 
     public String instrumentSymbol() { return instrumentSymbol; }
     public BigDecimal quantity()     { return quantity; }
@@ -41,12 +41,16 @@ public final class EquityTrade implements TradeType {
     public Side side()               { return side; }
     public long counterpartyId()     { return counterpartyId; }
 
-    @Override public boolean equals(Object o) {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof EquityTrade that)) return false;
+        return Objects.equals(tradeRef, that.tradeRef);
     }
 
-    @Override public int hashCode() {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+    @Override
+    public int hashCode() {
+        return Objects.hash(tradeRef);
     }
 
     @Override public String toString() {
@@ -56,22 +60,20 @@ public final class EquityTrade implements TradeType {
     public static final class Builder {
         private TradeRef tradeRef;
         private String instrumentSymbol;
-        private BigDecimal quantity;
-        private BigDecimal price;
+        private BigDecimal quantity, price;
         private Currency currency;
         private Side side;
         private LocalDate tradeDate;
         private long counterpartyId;
 
-        public Builder tradeRef(TradeRef v)           { this.tradeRef = v;        return this; }
-        public Builder instrumentSymbol(String v)     { this.instrumentSymbol = v; return this; }
-        public Builder quantity(BigDecimal v)         { this.quantity = v;        return this; }
-        public Builder price(BigDecimal v)            { this.price = v;           return this; }
-        public Builder currency(Currency v)           { this.currency = v;        return this; }
-        public Builder currency(String code)          { return currency(Currency.getInstance(code)); }
-        public Builder side(Side v)                   { this.side = v;            return this; }
-        public Builder tradeDate(LocalDate v)         { this.tradeDate = v;       return this; }
-        public Builder counterpartyId(long v)         { this.counterpartyId = v;  return this; }
+        public Builder tradeRef(TradeRef v)        { this.tradeRef = v; return this; }
+        public Builder instrumentSymbol(String v)  { this.instrumentSymbol = v; return this; }
+        public Builder quantity(BigDecimal v)      { this.quantity = v; return this; }
+        public Builder price(BigDecimal v)         { this.price = v; return this; }
+        public Builder currency(String code)       { this.currency = Currency.getInstance(code); return this; }
+        public Builder side(Side v)                { this.side = v; return this; }
+        public Builder tradeDate(LocalDate v)      { this.tradeDate = v; return this; }
+        public Builder counterpartyId(long v)      { this.counterpartyId = v; return this; }
 
         public EquityTrade build() {
             Objects.requireNonNull(tradeRef,         "tradeRef");
@@ -81,10 +83,6 @@ public final class EquityTrade implements TradeType {
             Objects.requireNonNull(currency,         "currency");
             Objects.requireNonNull(side,             "side");
             Objects.requireNonNull(tradeDate,        "tradeDate");
-            
-            if (quantity.signum() <= 0) throw new IllegalStateException("quantity must be > 0");
-            if (price.signum() <= 0)    throw new IllegalStateException("price must be > 0");
-            
             return new EquityTrade(this);
         }
     }

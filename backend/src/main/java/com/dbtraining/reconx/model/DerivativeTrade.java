@@ -38,10 +38,7 @@ public final class DerivativeTrade implements TradeType {
     @Override public TradeRef tradeRef()     { return tradeRef; }
     @Override public LocalDate tradeDate()   { return tradeDate; }
     @Override public AssetClass assetClass() { return AssetClass.DERIVATIVE; }
-    
-    @Override public Money notional() { 
-        return new Money(strike.multiply(quantity), currency); 
-    }
+    @Override public Money notional()        { return new Money(strike.multiply(quantity), currency); }
 
     public String underlying()       { return underlying; }
     public BigDecimal strike()       { return strike; }
@@ -52,12 +49,18 @@ public final class DerivativeTrade implements TradeType {
     public Side side()               { return side; }
     public long counterpartyId()     { return counterpartyId; }
 
-    @Override public boolean equals(Object o) {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof DerivativeTrade that)) return false;
+        return Objects.equals(tradeRef, that.tradeRef);
     }
-    @Override public int hashCode() {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(tradeRef);
     }
+
     @Override public String toString() {
         throw new UnsupportedOperationException("TICKET-ADV030");
     }

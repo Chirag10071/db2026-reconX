@@ -32,10 +32,7 @@ public final class FXTrade implements TradeType {
     @Override public TradeRef tradeRef()     { return tradeRef; }
     @Override public LocalDate tradeDate()   { return tradeDate; }
     @Override public AssetClass assetClass() { return AssetClass.FX; }
-
-    @Override public Money notional() {
-        return new Money(notionalCcy1.multiply(fxRate), ccy2);
-    }
+    @Override public Money notional()        { return new Money(notionalCcy1.multiply(fxRate), ccy2); }
 
     public Currency ccy1()           { return ccy1; }
     public Currency ccy2()           { return ccy2; }
@@ -44,12 +41,18 @@ public final class FXTrade implements TradeType {
     public Side side()               { return side; }
     public long counterpartyId()     { return counterpartyId; }
 
-    @Override public boolean equals(Object o) {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof FXTrade that)) return false;
+        return Objects.equals(tradeRef, that.tradeRef);
     }
-    @Override public int hashCode() {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(tradeRef);
     }
+
     @Override public String toString() {
         throw new UnsupportedOperationException("TICKET-ADV030");
     }

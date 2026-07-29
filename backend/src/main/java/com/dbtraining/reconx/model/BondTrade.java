@@ -34,10 +34,7 @@ public final class BondTrade implements TradeType {
     @Override public TradeRef tradeRef()     { return tradeRef; }
     @Override public LocalDate tradeDate()   { return tradeDate; }
     @Override public AssetClass assetClass() { return AssetClass.BOND; }
-    
-    @Override public Money notional() { 
-        return new Money(faceValue, currency); 
-    }
+    @Override public Money notional()        { return new Money(faceValue, currency); }
 
     public String isin()              { return isin; }
     public BigDecimal faceValue()     { return faceValue; }
@@ -47,12 +44,18 @@ public final class BondTrade implements TradeType {
     public Side side()                { return side; }
     public long counterpartyId()      { return counterpartyId; }
 
-    @Override public boolean equals(Object o) {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof BondTrade that)) return false;
+        return Objects.equals(tradeRef, that.tradeRef);
     }
-    @Override public int hashCode() {
-        throw new UnsupportedOperationException("TICKET-ADV028");
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(tradeRef);
     }
+
     @Override public String toString() {
         throw new UnsupportedOperationException("TICKET-ADV030");
     }
