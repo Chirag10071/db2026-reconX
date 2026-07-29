@@ -50,6 +50,7 @@ com/dbtraining/reconx/exception/GlobalExceptionHandler.class
 com/dbtraining/reconx/controller/TradeController.class
 com/dbtraining/reconx/kafka/TradeEventProducer.class
 com/dbtraining/reconx/security/JwtTokenProvider.class
+com/dbtraining/reconx/service/VwapCollector$Accumulator.class
 com/dbtraining/reconx/model/TradeType.class
 com/dbtraining/reconx/dto/TradeRequest.class
 com/dbtraining/reconx/exception/ReconciliationMismatchException.class
@@ -63,6 +64,7 @@ com/dbtraining/reconx/model/Side.class
 com/dbtraining/reconx/model/ReconciliationRule.class
 com/dbtraining/reconx/dto/ReconRunRequest.class
 com/dbtraining/reconx/repository/AuditLogRepository.class
+com/dbtraining/reconx/service/VwapCollector.class
 com/dbtraining/reconx/model/FXTrade$Builder.class
 com/dbtraining/reconx/service/TradeService.class
 com/dbtraining/reconx/model/TradeRef.class

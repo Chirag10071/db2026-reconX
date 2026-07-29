@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
  * Trade Analytics Service
  * 
  * WHAT:    Provides single-pass aggregated analytics on trade collections
- *          grouped by counterparty using Streams and Collectors.
+ *          grouped by counterparty and instrument using Streams and Collectors.
  * ============================================================================
  */
 @Service
@@ -40,6 +40,26 @@ public class TradeAnalyticsService {
                                     .map(t -> t.notional().amount())
                                     .reduce(BigDecimal.ZERO, BigDecimal::add))
                 )));
+    }
+
+    /**
+     * Computes the Volume-Weighted Average Price (VWAP) per instrument symbol
+     * for a list of equity trades using {@link VwapCollector}.
+     * 
+     * @param equityTrades the list of equity trades
+     * @return a map keyed by instrument symbol containing the calculated VWAP
+     */
+    public Map<String, BigDecimal> vwapByInstrument(List<EquityTrade> equityTrades) {
+        if (equityTrades == null || equityTrades.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, List<EquityTrade>> bySymbol = equityTrades.stream()
+                .collect(Collectors.groupingBy(EquityTrade::instrumentSymbol));
+
+        return bySymbol.entrySet().stream().collect(Collectors.toMap(
+                Map.Entry::getKey,
+                e -> e.getValue().stream().collect(new VwapCollector())
+        ));
     }
 
     private long counterpartyIdOf(TradeType t) {

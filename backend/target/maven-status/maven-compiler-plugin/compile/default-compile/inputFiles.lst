@@ -57,3 +57,4 @@
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconciliationEngine.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeAnalyticsService.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeService.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/VwapCollector.java

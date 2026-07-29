@@ -61,11 +61,40 @@ class TradeAnalyticsServiceTest {
                 analyticsService.notionalByCounterparty(List.of(t1, t2, t3));
 
         assertThat(summaryMap).hasSize(2);
-        
         assertThat(summaryMap.get(101L).count()).isEqualTo(2);
-        assertThat(summaryMap.get(101L).total()).isEqualByComparingTo(new BigDecimal("35000")); // (100*150) + (200*100) = 15000 + 20000
-
+        assertThat(summaryMap.get(101L).total()).isEqualByComparingTo(new BigDecimal("35000"));
         assertThat(summaryMap.get(102L).count()).isEqualTo(1);
-        assertThat(summaryMap.get(102L).total()).isEqualByComparingTo(new BigDecimal("10000")); // 50*200 = 10000
+        assertThat(summaryMap.get(102L).total()).isEqualByComparingTo(new BigDecimal("10000"));
+    }
+
+    @Test
+    void vwapByInstrument_calculatesCorrectlyAndSafely() {
+        EquityTrade t1 = EquityTrade.builder()
+                .tradeRef(TradeRef.of("EQU-20260603-0010"))
+                .instrumentSymbol("AAPL")
+                .quantity(new BigDecimal("100"))
+                .price(new BigDecimal("100"))
+                .currency("USD")
+                .side(Side.BUY)
+                .tradeDate(LocalDate.now())
+                .counterpartyId(1L)
+                .build();
+
+        EquityTrade t2 = EquityTrade.builder()
+                .tradeRef(TradeRef.of("EQU-20260603-0011"))
+                .instrumentSymbol("AAPL")
+                .quantity(new BigDecimal("300"))
+                .price(new BigDecimal("200"))
+                .currency("USD")
+                .side(Side.BUY)
+                .tradeDate(LocalDate.now())
+                .counterpartyId(1L)
+                .build();
+
+        // VWAP = (100*100 + 300*200) / (100 + 300) = (10000 + 60000) / 400 = 70000 / 400 = 175.0000
+        Map<String, BigDecimal> vwapMap = analyticsService.vwapByInstrument(List.of(t1, t2));
+
+        assertThat(vwapMap).hasSize(1);
+        assertThat(vwapMap.get("AAPL")).isEqualByComparingTo(new BigDecimal("175.0000"));
     }
 }
