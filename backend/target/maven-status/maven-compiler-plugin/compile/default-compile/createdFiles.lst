@@ -27,6 +27,7 @@ com/dbtraining/reconx/observability/TradeMetrics.class
 com/dbtraining/reconx/repository/entity/Counterparty.class
 com/dbtraining/reconx/config/OpenApiConfig.class
 com/dbtraining/reconx/exception/ReconException.class
+com/dbtraining/reconx/model/Counterparty.class
 com/dbtraining/reconx/controller/AuthController.class
 com/dbtraining/reconx/kafka/AuditEventConsumer.class
 com/dbtraining/reconx/dto/TradeEvent.class
@@ -52,6 +53,7 @@ com/dbtraining/reconx/model/BondTrade$Builder.class
 com/dbtraining/reconx/exception/GlobalExceptionHandler.class
 com/dbtraining/reconx/controller/TradeController.class
 com/dbtraining/reconx/kafka/TradeEventProducer.class
+com/dbtraining/reconx/service/TradeLookupService.class
 com/dbtraining/reconx/security/JwtTokenProvider.class
 com/dbtraining/reconx/service/VwapCollector$Accumulator.class
 com/dbtraining/reconx/model/TradeType.class

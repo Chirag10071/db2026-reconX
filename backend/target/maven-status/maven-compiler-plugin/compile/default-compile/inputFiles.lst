@@ -26,6 +26,7 @@
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/kafka/ReconciliationConsumer.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/kafka/TradeEventProducer.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/model/BondTrade.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/model/Counterparty.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/model/DerivativeTrade.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/model/EquityTrade.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/model/FXTrade.java
@@ -58,5 +59,6 @@
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconSummaryCollector.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconciliationEngine.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeAnalyticsService.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeLookupService.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeService.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/VwapCollector.java
