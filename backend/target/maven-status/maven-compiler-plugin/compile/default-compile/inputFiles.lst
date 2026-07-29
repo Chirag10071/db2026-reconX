@@ -43,6 +43,7 @@
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/repository/CounterpartyRepository.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/repository/InstrumentRepository.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/repository/ReconBreakRepository.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/repository/ReconResultRepository.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/repository/TradeRepository.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/repository/TradeSpecifications.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/repository/entity/AppUser.java
@@ -58,6 +59,7 @@
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconSummary.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconSummaryCollector.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconciliationEngine.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/ReconciliationService.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeAnalyticsService.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeLookupService.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/service/TradeService.java

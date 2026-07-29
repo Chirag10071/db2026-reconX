@@ -12,5 +12,6 @@
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/TradeTypeOrderingTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/ReconSummaryCollectorTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/ReconciliationEngineTest.java
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/ReconciliationServiceTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/TradeAnalyticsServiceTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/TradeLookupServiceTest.java

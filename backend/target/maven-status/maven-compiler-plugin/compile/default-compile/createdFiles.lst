@@ -23,6 +23,7 @@ com/dbtraining/reconx/repository/TradeRepository.class
 com/dbtraining/reconx/dto/TradeMapperImpl.class
 com/dbtraining/reconx/model/FXTrade.class
 com/dbtraining/reconx/dto/TradeEvent$EventType.class
+com/dbtraining/reconx/service/ReconciliationService.class
 com/dbtraining/reconx/observability/TradeMetrics.class
 com/dbtraining/reconx/repository/entity/Counterparty.class
 com/dbtraining/reconx/config/OpenApiConfig.class
@@ -35,6 +36,7 @@ com/dbtraining/reconx/repository/AppUserRepository.class
 com/dbtraining/reconx/repository/entity/AppUser.class
 com/dbtraining/reconx/dto/LoginResponse.class
 com/dbtraining/reconx/repository/entity/ReconBreak.class
+com/dbtraining/reconx/repository/ReconResultRepository.class
 com/dbtraining/reconx/model/DerivativeTrade.class
 com/dbtraining/reconx/model/TradeFactory.class
 com/dbtraining/reconx/model/DerivativeTrade$Builder.class
