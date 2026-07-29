@@ -4,11 +4,15 @@ import com.dbtraining.reconx.dto.ReconResult;
 import com.dbtraining.reconx.model.ReconciliationRule;
 import com.dbtraining.reconx.model.TradeType;
 import io.micrometer.core.annotation.Timed;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -17,11 +21,25 @@ import java.util.stream.Collectors;
  * Reconciliation Engine
  * 
  * WHAT:    Performs trade reconciliation between internal and external books
- *          using parallel streams and pre-indexed lookups.
+ *          using parallel streams and per-counterparty CompletableFutures.
  * ============================================================================
  */
 @Service
 public class ReconciliationEngine {
+
+    private final ExecutorService executor = Executors.newFixedThreadPool(
+            Runtime.getRuntime().availableProcessors(),
+            r -> {
+                Thread t = new Thread(r, "recon-worker");
+                t.setDaemon(true);
+                return t;
+            }
+    );
+
+    @PreDestroy
+    public void shutdown() {
+        executor.shutdown();
+    }
 
     @Timed(value = "reconciliation.duration", description = "Wall time of reconcile()",
            percentiles = {0.5, 0.95, 0.99}, histogram = true)
@@ -37,6 +55,27 @@ public class ReconciliationEngine {
         return internal.parallelStream()
                 .map(in -> matchOne(in, externalByRef.get(in.tradeRef().value()), rule))
                 .toList();
+    }
+
+    /**
+     * Reconciles trades fanned out in parallel per counterparty using an explicit ExecutorService.
+     */
+    public CompletableFuture<List<ReconResult>> reconcileByCounterparty(
+            Map<Long, List<TradeType>> internalByCp,
+            Map<Long, List<TradeType>> externalByCp,
+            ReconciliationRule rule) {
+
+        if (internalByCp == null || internalByCp.isEmpty()) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+
+        List<CompletableFuture<List<ReconResult>>> futures = internalByCp.entrySet().stream()
+                .map(e -> CompletableFuture.supplyAsync(() ->
+                        reconcile(e.getValue(), externalByCp.getOrDefault(e.getKey(), List.of()), rule), executor))
+                .toList();
+
+        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+                .thenApply(v -> futures.stream().flatMap(f -> f.join().stream()).toList());
     }
 
     private ReconResult matchOne(TradeType internal, TradeType external, ReconciliationRule rule) {

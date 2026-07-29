@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -108,5 +110,29 @@ class ReconciliationEngineTest {
     void testReconcile_emptyInternal_returnsEmpty() {
         List<ReconResult> results = engine.reconcile(List.of(), List.of(), ReconciliationRule.EXACT);
         assertThat(results).isEmpty();
+    }
+
+    @Test
+    void testReconcileByCounterparty_asyncMerge_success() throws Exception {
+        TradeRef ref1 = TradeRef.of("EQU-20260603-0101");
+        EquityTrade internal1 = EquityTrade.builder()
+                .tradeRef(ref1)
+                .instrumentSymbol("AAPL")
+                .quantity(new BigDecimal("100"))
+                .price(new BigDecimal("150"))
+                .currency("USD")
+                .side(Side.BUY)
+                .tradeDate(LocalDate.now())
+                .counterpartyId(10L)
+                .build();
+
+        Map<Long, List<TradeType>> internalMap = Map.of(10L, List.of(internal1));
+        Map<Long, List<TradeType>> externalMap = Map.of(10L, List.of(internal1));
+
+        CompletableFuture<List<ReconResult>> future = engine.reconcileByCounterparty(internalMap, externalMap, ReconciliationRule.EXACT);
+        List<ReconResult> results = future.get();
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).status().toString()).isEqualTo("MATCHED");
     }
 }
