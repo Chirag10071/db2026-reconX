@@ -5,6 +5,16 @@ import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Objects;
 
+/**
+ * ============================================================================
+ * Concrete domain model: BondTrade
+ * 
+ * WHAT:    Represents a fixed-income bond transaction.
+ * HOW:     Immutable final class implementing {@link TradeType}, constructed
+ *          exclusively via its nested {@link Builder}.
+ * WHY:     Enforces ISIN validation and maturity date constraints.
+ * ============================================================================
+ */
 public final class BondTrade implements TradeType {
 
     private final TradeRef tradeRef;
@@ -29,6 +39,11 @@ public final class BondTrade implements TradeType {
         this.counterpartyId = b.counterpartyId;
     }
 
+    /**
+     * Creates a new builder for constructing a {@code BondTrade}.
+     * 
+     * @return a new {@link Builder} instance
+     */
     public static Builder builder() { return new Builder(); }
 
     @Override public TradeRef tradeRef()     { return tradeRef; }
@@ -36,12 +51,19 @@ public final class BondTrade implements TradeType {
     @Override public AssetClass assetClass() { return AssetClass.BOND; }
     @Override public Money notional()        { return new Money(faceValue, currency); }
 
+    /** Returns the 12-character ISIN. */
     public String isin()              { return isin; }
+    /** Returns bond face value. */
     public BigDecimal faceValue()     { return faceValue; }
+    /** Returns coupon rate percentage. */
     public BigDecimal couponRate()    { return couponRate; }
+    /** Returns maturity date. */
     public LocalDate maturityDate()   { return maturityDate; }
+    /** Returns settlement currency. */
     public Currency currency()        { return currency; }
+    /** Returns execution side. */
     public Side side()                { return side; }
+    /** Returns counterparty ID. */
     public long counterpartyId()      { return counterpartyId; }
 
     @Override
@@ -56,10 +78,17 @@ public final class BondTrade implements TradeType {
         return Objects.hash(tradeRef);
     }
 
-    @Override public String toString() {
-        throw new UnsupportedOperationException("TICKET-ADV030");
+    @Override
+    public String toString() {
+        // NOTE: counterpartyId is intentionally omitted to prevent PII leaks in log files.
+        return "BondTrade[ref=%s, isin=%s, face=%s %s, coupon=%s, maturity=%s, side=%s]"
+                .formatted(tradeRef, isin, faceValue.toPlainString(), currency.getCurrencyCode(),
+                           couponRate.toPlainString(), maturityDate, side);
     }
 
+    /**
+     * Fluent builder for {@link BondTrade}.
+     */
     public static final class Builder {
         private TradeRef tradeRef;
         private String isin;
@@ -69,16 +98,32 @@ public final class BondTrade implements TradeType {
         private Side side;
         private long counterpartyId;
 
+        /** Sets trade reference. */
         public Builder tradeRef(TradeRef v)        { this.tradeRef = v; return this; }
+        /** Sets ISIN code. */
         public Builder isin(String v)              { this.isin = v; return this; }
+        /** Sets face value. */
         public Builder faceValue(BigDecimal v)     { this.faceValue = v; return this; }
+        /** Sets coupon rate. */
         public Builder couponRate(BigDecimal v)    { this.couponRate = v; return this; }
+        /** Sets maturity date. */
         public Builder maturityDate(LocalDate v)   { this.maturityDate = v; return this; }
+        /** Sets currency code. */
         public Builder currency(String code)       { this.currency = Currency.getInstance(code); return this; }
+        /** Sets execution side. */
         public Builder side(Side v)                { this.side = v; return this; }
+        /** Sets trade date. */
         public Builder tradeDate(LocalDate v)      { this.tradeDate = v; return this; }
+        /** Sets counterparty ID. */
         public Builder counterpartyId(long v)      { this.counterpartyId = v; return this; }
 
+        /**
+         * Validates all invariants and returns a new {@link BondTrade}.
+         * 
+         * @return a validated {@code BondTrade} instance
+         * @throws NullPointerException if any required field is null
+         * @throws IllegalStateException if ISIN length is invalid or maturity is before trade date
+         */
         public BondTrade build() {
             Objects.requireNonNull(tradeRef,     "tradeRef");
             Objects.requireNonNull(isin,         "isin");

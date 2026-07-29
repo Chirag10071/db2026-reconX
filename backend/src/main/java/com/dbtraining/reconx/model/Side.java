@@ -1,9 +1,11 @@
 package com.dbtraining.reconx.model;
 
 /**
- * BUY (we acquire) / SELL (we dispose). Used across all TradeType impls.
- * Kept as a tiny enum rather than a String so a typo can't survive compile.
+ * Represents the execution side of a trade transaction.
  */
 public enum Side {
-    BUY, SELL
+    /** Purchase transaction. */
+    BUY,
+    /** Sale transaction. */
+    SELL
 }

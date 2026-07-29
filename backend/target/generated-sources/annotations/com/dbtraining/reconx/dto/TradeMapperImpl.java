@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 @Generated(
     value = "org.mapstruct.ap.MappingProcessor",
-    date = "2026-07-29T06:23:30+0000",
+    date = "2026-07-29T06:27:47+0000",
     comments = "version: 1.6.2, compiler: javac, environment: Java 21.0.11 (Ubuntu)"
 )
 @Component

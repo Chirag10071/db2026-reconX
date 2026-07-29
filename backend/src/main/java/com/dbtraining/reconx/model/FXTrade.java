@@ -5,6 +5,16 @@ import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Objects;
 
+/**
+ * ============================================================================
+ * Concrete domain model: FXTrade
+ * 
+ * WHAT:    Represents a Foreign Exchange currency transaction.
+ * HOW:     Immutable final class implementing {@link TradeType}, constructed
+ *          exclusively via its nested {@link Builder}.
+ * WHY:     Enforces distinct currency pairing and positive notional invariants.
+ * ============================================================================
+ */
 public final class FXTrade implements TradeType {
 
     private final TradeRef tradeRef;
@@ -27,6 +37,11 @@ public final class FXTrade implements TradeType {
         this.counterpartyId = b.counterpartyId;
     }
 
+    /**
+     * Creates a new builder for constructing an {@code FXTrade}.
+     * 
+     * @return a new {@link Builder} instance
+     */
     public static Builder builder() { return new Builder(); }
 
     @Override public TradeRef tradeRef()     { return tradeRef; }
@@ -34,11 +49,17 @@ public final class FXTrade implements TradeType {
     @Override public AssetClass assetClass() { return AssetClass.FX; }
     @Override public Money notional()        { return new Money(notionalCcy1.multiply(fxRate), ccy2); }
 
+    /** Returns base currency 1. */
     public Currency ccy1()           { return ccy1; }
+    /** Returns quote currency 2. */
     public Currency ccy2()           { return ccy2; }
+    /** Returns notional amount in currency 1. */
     public BigDecimal notionalCcy1() { return notionalCcy1; }
+    /** Returns exchange rate. */
     public BigDecimal fxRate()       { return fxRate; }
+    /** Returns transaction side. */
     public Side side()               { return side; }
+    /** Returns counterparty ID. */
     public long counterpartyId()     { return counterpartyId; }
 
     @Override
@@ -53,10 +74,18 @@ public final class FXTrade implements TradeType {
         return Objects.hash(tradeRef);
     }
 
-    @Override public String toString() {
-        throw new UnsupportedOperationException("TICKET-ADV030");
+    @Override
+    public String toString() {
+        // NOTE: counterpartyId is intentionally omitted to prevent PII leaks in log files.
+        return "FXTrade[ref=%s, %s/%s, notional=%s %s, rate=%s, side=%s]"
+                .formatted(tradeRef, ccy1.getCurrencyCode(), ccy2.getCurrencyCode(),
+                           notionalCcy1.toPlainString(), ccy1.getCurrencyCode(), 
+                           fxRate.toPlainString(), side);
     }
 
+    /**
+     * Fluent builder for {@link FXTrade}.
+     */
     public static final class Builder {
         private TradeRef tradeRef;
         private Currency ccy1, ccy2;
@@ -65,15 +94,30 @@ public final class FXTrade implements TradeType {
         private LocalDate tradeDate;
         private long counterpartyId;
 
+        /** Sets trade reference. */
         public Builder tradeRef(TradeRef v)        { this.tradeRef = v; return this; }
+        /** Sets currency 1. */
         public Builder ccy1(String code)           { this.ccy1 = Currency.getInstance(code); return this; }
+        /** Sets currency 2. */
         public Builder ccy2(String code)           { this.ccy2 = Currency.getInstance(code); return this; }
+        /** Sets notional amount in currency 1. */
         public Builder notionalCcy1(BigDecimal v)  { this.notionalCcy1 = v; return this; }
+        /** Sets FX exchange rate. */
         public Builder fxRate(BigDecimal v)        { this.fxRate = v; return this; }
+        /** Sets execution side. */
         public Builder side(Side v)                { this.side = v; return this; }
+        /** Sets trade date. */
         public Builder tradeDate(LocalDate v)      { this.tradeDate = v; return this; }
+        /** Sets counterparty ID. */
         public Builder counterpartyId(long v)      { this.counterpartyId = v; return this; }
 
+        /**
+         * Validates all invariants and returns a new {@link FXTrade}.
+         * 
+         * @return a validated {@code FXTrade} instance
+         * @throws NullPointerException if any required field is null
+         * @throws IllegalStateException if currencies match or values are non-positive
+         */
         public FXTrade build() {
             Objects.requireNonNull(tradeRef,     "tradeRef");
             Objects.requireNonNull(ccy1,         "ccy1");
