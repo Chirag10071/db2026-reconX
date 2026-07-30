@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- ================================================================
+         TICKET-ADV052 — Hibernate Envers audit tables
+         
+         WHAT:    revinfo table stores revision metadata (timestamp)
+                  trades_aud table stores historical trade snapshots
+         HOW:     Envers auto-generates these tables when ddl-auto=update,
+                  but we use Liquibase so we declare them explicitly.
+         WHY:     Compliance audit trail — every change to a trade is
+                  captured with who/when for regulatory reporting.
+         OBSERVE: After three trade updates, trades_aud has 4 rows
+                  (1 insert + 3 updates) linked to revinfo entries.
+         ================================================================ -->
+
+    <!-- Revision info table — one row per transaction -->
+    <changeSet id="009-create-revinfo" author="trainer">
+        <createTable tableName="revinfo">
+            <column name="rev" type="INTEGER" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="revtstmp" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- Trade audit history table -->
+    <changeSet id="009-create-trades-aud" author="trainer">
+        <createTable tableName="trades_aud">
+            <column name="id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="rev" type="INTEGER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="revtype" type="SMALLINT"/>
+            
+            <!-- All fields from Trade entity -->
+            <column name="trade_ref" type="VARCHAR(30)"/>
+            <column name="instrument_id" type="BIGINT"/>
+            <column name="counterparty_id" type="BIGINT"/>
+            <column name="asset_class" type="VARCHAR(20)"/>
+            <column name="side" type="VARCHAR(4)"/>
+            <column name="quantity" type="DECIMAL(18,4)"/>
+            <column name="price" type="DECIMAL(18,4)"/>
+            <column name="trade_date" type="DATE"/>
+            <column name="status" type="VARCHAR(20)"/>
+            <column name="deleted_at" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP"/>
+            <column name="modified_at" type="TIMESTAMP"/>
+        </createTable>
+        
+        <addPrimaryKey tableName="trades_aud" 
+                       columnNames="id, rev" 
+                       constraintName="pk_trades_aud"/>
+        
+        <addForeignKeyConstraint baseTableName="trades_aud"
+                                baseColumnNames="rev"
+                                constraintName="fk_trades_aud_revinfo"
+                                referencedTableName="revinfo"
+                                referencedColumnNames="rev"/>
+    </changeSet>
+
+</databaseChangeLog>
