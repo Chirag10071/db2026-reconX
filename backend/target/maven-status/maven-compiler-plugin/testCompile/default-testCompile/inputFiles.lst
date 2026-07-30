@@ -1,3 +1,4 @@
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/EquityTradeTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/model/ReconciliationRuleTest.java
 /workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/ReconciliationEngineTest.java
+/workspaces/db2026-reconX/backend/src/test/java/com/dbtraining/reconx/service/ReconciliationIntegrationTest.java
