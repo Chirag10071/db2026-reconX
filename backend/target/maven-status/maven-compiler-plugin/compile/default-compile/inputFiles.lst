@@ -2,6 +2,7 @@
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/config/OpenApiConfig.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/controller/AuditController.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/controller/AuthController.java
+/workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/controller/InstrumentController.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/controller/ReconController.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/controller/TradeController.java
 /workspaces/db2026-reconX/backend/src/main/java/com/dbtraining/reconx/dto/LoginRequest.java

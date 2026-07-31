@@ -43,6 +43,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT,    "/v1/trades/**").hasAnyRole("TRADER", "ADMIN")
                 .requestMatchers(HttpMethod.PATCH,  "/v1/trades/**").hasAnyRole("TRADER", "ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/v1/trades/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/v1/instruments/**").hasAnyRole("VIEWER", "TRADER", "RECON_ANALYST", "ADMIN")
                 .requestMatchers("/v1/recon/**").hasAnyRole("RECON_ANALYST", "ADMIN")
                 .requestMatchers("/v1/audit/**").hasAnyRole("RECON_ANALYST", "ADMIN")
                 .anyRequest().authenticated())

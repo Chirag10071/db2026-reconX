@@ -48,6 +48,7 @@ com/dbtraining/reconx/model/TradeType$AssetClass.class
 com/dbtraining/reconx/repository/entity/Trade.class
 com/dbtraining/reconx/kafka/AlertConsumer.class
 com/dbtraining/reconx/service/TradeAnalyticsService$NotionalSummary.class
+com/dbtraining/reconx/controller/InstrumentController.class
 com/dbtraining/reconx/model/BondTrade$Builder.class
 com/dbtraining/reconx/exception/GlobalExceptionHandler.class
 com/dbtraining/reconx/controller/TradeController.class

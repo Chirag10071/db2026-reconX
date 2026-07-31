@@ -38,7 +38,7 @@ public class TradeMetrics {
     private final DistributionSummary tradeValue;
 
     public TradeMetrics(MeterRegistry registry, ReconBreakRepository breakRepo) {
-        this.tradeCreated = Counter.builder("trade_created_total")
+        this.tradeCreated = Counter.builder("trade_created")
                 .description("Total trades created")
                 .register(registry);
 
