@@ -1,0 +1,34 @@
+# =============================================================================
+# Test profile configuration
+# =============================================================================
+spring:
+  datasource:
+    # Testcontainers will override this via @ServiceConnection
+    url: jdbc:postgresql://localhost:5432/reconx_test
+    username: test
+    password: test
+  
+  jpa:
+    show-sql: false
+    properties:
+      hibernate.format_sql: false
+  
+  kafka:
+    # Kafka not required for most tests
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+  
+  liquibase:
+    enabled: true
+
+# Shorter JWT expiry for tests
+reconx:
+  security:
+    jwt:
+      secret: test-secret-key-minimum-256-bits-for-HS256-signature-algorithm
+      expiration-minutes: 60
+      issuer: reconx-test
+
+management:
+  endpoint:
+    health:
+      show-details: always

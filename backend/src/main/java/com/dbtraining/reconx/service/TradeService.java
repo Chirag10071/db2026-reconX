@@ -85,7 +85,7 @@ public class TradeService {
     }
 
     public Trade update(Long id, TradeRequest req, String actor) {
-        var t = tradeRepo.findById(id)
+        var t = tradeRepo.findByIdWithAssociations(id)
                 .orElseThrow(() -> new TradeNotFoundException("id " + id));
         String before = "status=" + t.getStatus() + ",qty=" + t.getQuantity() + ",price=" + t.getPrice();
 
@@ -103,7 +103,7 @@ public class TradeService {
     }
 
     public Trade updateStatus(Long id, String status, String actor) {
-        var t = tradeRepo.findById(id)
+        var t = tradeRepo.findByIdWithAssociations(id)
                 .orElseThrow(() -> new TradeNotFoundException("id " + id));
         String before = "status=" + t.getStatus();
         t.setStatus(status);

@@ -34,3 +34,4 @@ management:
 logging:
   level:
     com.dbtraining.reconx: DEBUG
+    org.springframework.security: DEBUG

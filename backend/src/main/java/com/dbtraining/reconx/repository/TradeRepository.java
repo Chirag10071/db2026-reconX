@@ -23,6 +23,9 @@ public interface TradeRepository
 
     Optional<Trade> findByTradeRef(String tradeRef);
 
+    @Query("SELECT t FROM Trade t JOIN FETCH t.instrument JOIN FETCH t.counterparty WHERE t.id = :id")
+    Optional<Trade> findByIdWithAssociations(@Param("id") Long id);
+
     @Query("""
         SELECT t FROM Trade t
         WHERE t.tradeDate BETWEEN :from AND :to
