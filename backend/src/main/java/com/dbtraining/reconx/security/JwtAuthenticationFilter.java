@@ -46,21 +46,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String header = req.getHeader("Authorization");
-        System.out.println("🔐 JWT Filter - Path: " + req.getRequestURI() + ", Auth Header: " + (header != null ? "Present" : "Missing"));
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7);
             try {
                 Claims claims = provider.parse(token);
                 String email = claims.getSubject();
                 String role  = (String) claims.get("role");
-                System.out.println("🔐 JWT Filter - User: " + email + ", Role: " + role + ", Authority: ROLE_" + role);
                 var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + role));
                 var auth = new UsernamePasswordAuthenticationToken(email, null, authorities);
                 auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(req));
                 SecurityContextHolder.getContext().setAuthentication(auth);
-                System.out.println("🔐 JWT Filter - Authentication set successfully");
             } catch (JwtException ex) {
-                System.out.println("❌ JWT Filter - Token parsing failed: " + ex.getMessage());
                 SecurityContextHolder.clearContext();
             }
         }

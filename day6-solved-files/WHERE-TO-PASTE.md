@@ -141,7 +141,7 @@ public Instrument findBySymbol(String symbol) {
 Run the app and check the metrics endpoint:
 
 ```bash
-curl -s http://localhost:8081/api/actuator/prometheus | grep trade_created
+
 ```
 
 You get **nothing** — the counter exists but never increments because
