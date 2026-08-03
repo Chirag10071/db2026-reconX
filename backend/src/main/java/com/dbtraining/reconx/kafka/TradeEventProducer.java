@@ -18,16 +18,8 @@ import org.springframework.stereotype.Component;
  *          impossible (you'd "apply" CREATE after UPDATE).
  * OBSERVE: Kafdrop -> `trade-events` shows one message per published event,
  *          partitioned by tradeRef.
- * ============================================================================
  *
- *  TODO(TICKET-ADV129):
- *    public void publish(TradeEvent event) {
- *        log.debug("Publishing TradeEvent eventId={} ref={} type={}",
- *                  event.eventId(), event.tradeRef(), event.eventType());
- *        template.send(TOPIC, event.tradeRef(), event);
- *    }
- *
- *  GOTCHA: NEVER let a Kafka publish failure roll back the DB transaction.
+ * GOTCHA:  NEVER let a Kafka publish failure roll back the DB transaction.
  *          Publish AFTER commit (use TransactionSynchronizationManager or
  *          @TransactionalEventListener), or accept eventual consistency.
  * ============================================================================
@@ -36,7 +28,6 @@ import org.springframework.stereotype.Component;
 public class TradeEventProducer {
 
     private static final Logger log = LoggerFactory.getLogger(TradeEventProducer.class);
-    private static final String TOPIC = "trade-events";
 
     private final KafkaTemplate<String, TradeEvent> template;
 
@@ -46,7 +37,18 @@ public class TradeEventProducer {
 
     public void publish(TradeEvent event) {
         log.debug("Publishing TradeEvent eventId={} ref={} type={}",
-                  event.eventId(), event.tradeRef(), event.eventType());
-        template.send(TOPIC, event.tradeRef(), event);
+            event.eventId(), event.tradeRef(), event.eventType());
+        template.send(KafkaTopicsConfig.TRADE_EVENTS, event.tradeRef(), event)
+                .whenComplete((result, ex) -> {
+                    if (ex != null) {
+                        log.error("Failed to publish TradeEvent eventId={} ref={}: {}",
+                                event.eventId(), event.tradeRef(), ex.getMessage(), ex);
+                    } else if (log.isDebugEnabled()) {
+                        log.debug("Published TradeEvent eventId={} to partition={} offset={}",
+                                event.eventId(),
+                                result.getRecordMetadata().partition(),
+                                result.getRecordMetadata().offset());
+                    }
+                });
     }
 }

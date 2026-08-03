@@ -78,9 +78,7 @@ public class TradeService {
 
         metrics.incrementTradeCreated();
         metrics.recordTradeValue(req.quantity().multiply(req.price()).doubleValue());
-        events.publish(new TradeEvent(UUID.randomUUID(), saved.getTradeRef(),
-                TradeEvent.EventType.TRADE_CREATED, Instant.now(), actor,
-                null, "status=PENDING"));
+        events.publish(TradeEvent.created(saved.getTradeRef(), actor, "status=PENDING"));
         return saved;
     }
 
@@ -96,9 +94,8 @@ public class TradeService {
         t.setTradeDate(req.tradeDate());
         Trade saved = tradeRepo.save(t);
 
-        events.publish(new TradeEvent(UUID.randomUUID(), saved.getTradeRef(),
-                TradeEvent.EventType.TRADE_UPDATED, Instant.now(), actor,
-                before, "qty=" + saved.getQuantity() + ",price=" + saved.getPrice()));
+        events.publish(TradeEvent.updated(saved.getTradeRef(), actor, before,
+                "qty=" + saved.getQuantity() + ",price=" + saved.getPrice()));
         return saved;
     }
 
@@ -109,9 +106,7 @@ public class TradeService {
         t.setStatus(status);
         Trade saved = tradeRepo.save(t);
 
-        events.publish(new TradeEvent(UUID.randomUUID(), saved.getTradeRef(),
-                TradeEvent.EventType.TRADE_UPDATED, Instant.now(), actor,
-                before, "status=" + status));
+        events.publish(TradeEvent.updated(saved.getTradeRef(), actor, before, "status=" + status));
         return saved;
     }
 
@@ -121,9 +116,7 @@ public class TradeService {
         t.softDelete();
         tradeRepo.save(t);
 
-        events.publish(new TradeEvent(UUID.randomUUID(), t.getTradeRef(),
-                TradeEvent.EventType.TRADE_CANCELLED, Instant.now(), actor,
-                "deleted_at=null", "deleted_at=" + t.getDeletedAt()));
+        events.publish(TradeEvent.cancelled(t.getTradeRef(), actor, "deleted_at=null"));
     }
 
     @Transactional(readOnly = true)
