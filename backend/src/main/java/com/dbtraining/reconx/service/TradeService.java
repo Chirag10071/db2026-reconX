@@ -8,123 +8,177 @@ import com.dbtraining.reconx.observability.TradeMetrics;
 import com.dbtraining.reconx.repository.CounterpartyRepository;
 import com.dbtraining.reconx.repository.InstrumentRepository;
 import com.dbtraining.reconx.repository.TradeRepository;
+import com.dbtraining.reconx.repository.TradeSpecifications;
+import com.dbtraining.reconx.repository.entity.Counterparty;
+import com.dbtraining.reconx.repository.entity.Instrument;
 import com.dbtraining.reconx.repository.entity.Trade;
-import com.dbtraining.reconx.dto.TradeEvent;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
 import java.time.LocalDate;
-import java.util.UUID;
 
-import static com.dbtraining.reconx.repository.TradeSpecifications.*;
-
-/**
- * ============================================================================
- * TICKET-ADV064 — TradeService.create (POST endpoint backing)
- * TICKET-ADV065 — update
- * TICKET-ADV066 — updateStatus (PATCH)
- * TICKET-ADV067 — softDelete
- * TICKET-ADV083 — increments trade_created_total Counter on create
- * TICKET-ADV129 — publishes TradeEvent on every state change
- * TICKET-ADV055/ADV056 — list() uses Specifications + filter query
- * ============================================================================
- */
 @Service
-@Transactional
 public class TradeService {
 
-    private final TradeRepository tradeRepo;
-    private final CounterpartyRepository cpRepo;
-    private final InstrumentRepository instRepo;
+    private final TradeRepository tradeRepository;
+    private final InstrumentRepository instrumentRepository;
+    private final CounterpartyRepository counterpartyRepository;
     private final TradeEventProducer events;
     private final TradeMetrics metrics;
 
-    public TradeService(TradeRepository tradeRepo,
-                        CounterpartyRepository cpRepo,
-                        InstrumentRepository instRepo,
-                        TradeEventProducer events,
-                        TradeMetrics metrics) {
-        this.tradeRepo = tradeRepo;
-        this.cpRepo = cpRepo;
-        this.instRepo = instRepo;
+    public TradeService(
+            TradeRepository tradeRepository,
+            CounterpartyRepository cpRepo,
+            InstrumentRepository instrumentRepository,
+            TradeEventProducer events,
+            TradeMetrics metrics) {
+
+        this.tradeRepository = tradeRepository;
+        this.instrumentRepository = instrumentRepository;
+        this.counterpartyRepository = cpRepo;
         this.events = events;
         this.metrics = metrics;
     }
 
-    public Trade create(TradeRequest req, String actor) {
-        tradeRepo.findByTradeRef(req.tradeRef()).ifPresent(t -> {
-            throw new DuplicateTradeRefException(req.tradeRef());
-        });
-        var instrument = instRepo.findById(req.instrumentId())
-                .orElseThrow(() -> new TradeNotFoundException("instrument " + req.instrumentId()));
-        var counterparty = cpRepo.findById(req.counterpartyId())
-                .orElseThrow(() -> new TradeNotFoundException("counterparty " + req.counterpartyId()));
 
-        var t = new Trade();
-        t.setTradeRef(req.tradeRef());
-        t.setInstrument(instrument);
-        t.setCounterparty(counterparty);
-        t.setAssetClass(req.assetClass());
-        t.setSide(req.side());
-        t.setQuantity(req.quantity());
-        t.setPrice(req.price());
-        t.setTradeDate(req.tradeDate());
-        t.setStatus("PENDING");
-        Trade saved = tradeRepo.save(t);
+    @Transactional
+    public Trade create(TradeRequest req, String actor) {
+
+        if (tradeRepository.findByTradeRef(req.tradeRef()).isPresent()) {
+            throw new DuplicateTradeRefException(req.tradeRef());
+        }
+
+        Instrument instrument = instrumentRepository.findById(req.instrumentId())
+                .orElseThrow(() -> new TradeNotFoundException(
+                        "Instrument id: " + req.instrumentId()));
+
+        Counterparty counterparty = counterpartyRepository.findById(req.counterpartyId())
+                .orElseThrow(() -> new TradeNotFoundException(
+                        "Counterparty id: " + req.counterpartyId()));
+
+        Trade trade = new Trade();
+
+        trade.setTradeRef(req.tradeRef());
+        trade.setInstrument(instrument);
+        trade.setCounterparty(counterparty);
+        trade.setAssetClass(req.assetClass());
+        trade.setSide(req.side());
+        trade.setQuantity(req.quantity());
+        trade.setPrice(req.price());
+        trade.setTradeDate(req.tradeDate());
+        trade.setStatus("PENDING");
+
+        Trade saved = tradeRepository.save(trade);
 
         metrics.incrementTradeCreated();
-        metrics.recordTradeValue(req.quantity().multiply(req.price()).doubleValue());
-        events.publish(TradeEvent.created(saved.getTradeRef(), actor, "status=PENDING"));
+        metrics.recordTradeValue(
+                saved.getQuantity().multiply(saved.getPrice()).doubleValue()
+        );
+
         return saved;
     }
 
+
+    @Transactional
     public Trade update(Long id, TradeRequest req, String actor) {
-        var t = tradeRepo.findByIdWithAssociations(id)
-                .orElseThrow(() -> new TradeNotFoundException("id " + id));
-        String before = "status=" + t.getStatus() + ",qty=" + t.getQuantity() + ",price=" + t.getPrice();
 
-        t.setAssetClass(req.assetClass());
-        t.setSide(req.side());
-        t.setQuantity(req.quantity());
-        t.setPrice(req.price());
-        t.setTradeDate(req.tradeDate());
-        Trade saved = tradeRepo.save(t);
+        Trade trade = tradeRepository.findById(id)
+                .orElseThrow(() -> new TradeNotFoundException(
+                        "Trade id: " + id));
 
-        events.publish(TradeEvent.updated(saved.getTradeRef(), actor, before,
-                "qty=" + saved.getQuantity() + ",price=" + saved.getPrice()));
-        return saved;
+        trade.setTradeRef(req.tradeRef());
+        trade.setQuantity(req.quantity());
+        trade.setPrice(req.price());
+        trade.setTradeDate(req.tradeDate());
+        trade.setSide(req.side());
+        trade.setAssetClass(req.assetClass());
+
+        trade.setCounterparty(
+                counterpartyRepository.findById(req.counterpartyId())
+                        .orElseThrow(() -> new TradeNotFoundException(
+                                "Counterparty id: " + req.counterpartyId()))
+        );
+
+        trade.setInstrument(
+                instrumentRepository.findById(req.instrumentId())
+                        .orElseThrow(() -> new TradeNotFoundException(
+                                "Instrument id: " + req.instrumentId()))
+        );
+
+        return tradeRepository.save(trade);
     }
 
+
+    @Transactional
     public Trade updateStatus(Long id, String status, String actor) {
-        var t = tradeRepo.findByIdWithAssociations(id)
-                .orElseThrow(() -> new TradeNotFoundException("id " + id));
-        String before = "status=" + t.getStatus();
-        t.setStatus(status);
-        Trade saved = tradeRepo.save(t);
 
-        events.publish(TradeEvent.updated(saved.getTradeRef(), actor, before, "status=" + status));
-        return saved;
+        Trade trade = tradeRepository.findById(id)
+                .orElseThrow(() -> new TradeNotFoundException(
+                        "Trade id: " + id));
+
+        trade.setStatus(status);
+                Trade saved = tradeRepository.save(trade);
+                // initialize lazily-loaded associations before returning (avoid LazyInitializationException in mappers)
+                if (saved.getInstrument() != null) {
+                        saved.getInstrument().getSymbol();
+                }
+                if (saved.getCounterparty() != null) {
+                        saved.getCounterparty().getName();
+                }
+                return saved;
     }
 
+
+    @Transactional
     public void softDelete(Long id, String actor) {
-        var t = tradeRepo.findById(id)
-                .orElseThrow(() -> new TradeNotFoundException("id " + id));
-        t.softDelete();
-        tradeRepo.save(t);
 
-        events.publish(TradeEvent.cancelled(t.getTradeRef(), actor, "deleted_at=null"));
+        Trade trade = tradeRepository.findById(id)
+                .orElseThrow(() -> new TradeNotFoundException(
+                        "Trade id: " + id));
+
+        trade.softDelete();
+
+        tradeRepository.save(trade);
     }
+
 
     @Transactional(readOnly = true)
-    public Page<Trade> list(LocalDate from, LocalDate to, String status, Long counterpartyId, Pageable pageable) {
-        Specification<Trade> spec = Specification
-                .where(tradeDateBetween(from, to))
-                .and(hasStatus(status))
-                .and(hasCounterparty(counterpartyId));
-        return tradeRepo.findAll(spec, pageable);
+    public Page<Trade> list(
+            LocalDate from,
+            LocalDate to,
+            String status,
+            Long counterpartyId,
+            Pageable pageable) {
+
+        Specification<Trade> spec = Specification.where(null);
+
+        if (from != null && to != null) {
+            spec = spec.and(
+                    TradeSpecifications.tradeDateBetween(from, to)
+            );
+        }
+
+        if (status != null) {
+            spec = spec.and(
+                    TradeSpecifications.hasStatus(status)
+            );
+        }
+
+        if (counterpartyId != null) {
+            spec = spec.and(
+                    TradeSpecifications.hasCounterparty(counterpartyId)
+            );
+        }
+
+                Page<Trade> page = tradeRepository.findAll(spec, pageable);
+                // initialize lazy associations while still in transaction to avoid LazyInitializationException
+                page.getContent().forEach(t -> {
+                        if (t.getInstrument() != null) t.getInstrument().getSymbol();
+                        if (t.getCounterparty() != null) t.getCounterparty().getName();
+                });
+                return page;
     }
 }

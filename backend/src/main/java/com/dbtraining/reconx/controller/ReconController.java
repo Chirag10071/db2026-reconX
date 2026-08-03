@@ -1,6 +1,8 @@
 package com.dbtraining.reconx.controller;
 
+import com.dbtraining.reconx.dto.PagedResponse;
 import com.dbtraining.reconx.dto.ReconRunRequest;
+import com.dbtraining.reconx.dto.ResolutionRequest;
 import com.dbtraining.reconx.exception.TradeNotFoundException;
 import com.dbtraining.reconx.repository.ReconBreakRepository;
 import com.dbtraining.reconx.repository.entity.ReconBreak;
@@ -8,12 +10,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -36,23 +37,27 @@ public class ReconController {
     @Operation(summary = "Trigger a reconciliation job (async)")
     public ResponseEntity<Map<String, String>> runRecon(@Valid @RequestBody ReconRunRequest req) {
         String jobId = UUID.randomUUID().toString();
-        return ResponseEntity.status(HttpStatus.ACCEPTED)
+        return ResponseEntity.accepted()
+                .location(java.net.URI.create("/api/v1/recon/jobs/" + jobId + "/results"))
                 .body(Map.of("jobId", jobId, "status", "QUEUED"));
     }
 
     @GetMapping("/jobs/{jobId}/results")
     @Operation(summary = "Get results for a recon job")
-    public List<ReconBreak> results(@PathVariable String jobId) {
-        return Collections.emptyList();
+    public PagedResponse<ReconBreak> results(@PathVariable String jobId,
+                                             @PageableDefault(size = 50) Pageable pageable) {
+        // The trainer schema has no job_id on recon_breaks yet, so this returns
+        // the current result set while retaining the paging contract.
+        return PagedResponse.from(breaks.findAll(pageable), breakResult -> breakResult);
     }
 
     @PutMapping("/results/{id}/resolve")
     @Operation(summary = "Mark a recon break as RESOLVED with a note")
     public ResponseEntity<ReconBreak> resolve(@PathVariable Long id,
-                                              @RequestBody Map<String, String> body) {
-        ReconBreak rb = breaks.findById(id)
-                .orElseThrow(() -> new TradeNotFoundException(id.toString()));
-        rb.resolve(body.get("note"));
-        return ResponseEntity.ok(breaks.save(rb));
+                                              @Valid @RequestBody ResolutionRequest body) {
+        ReconBreak breakResult = breaks.findById(id)
+                .orElseThrow(() -> new TradeNotFoundException("recon_break " + id));
+        breakResult.resolve(body.note());
+        return ResponseEntity.ok(breaks.save(breakResult));
     }
 }

@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
  ============================================================================
- TICKET-ADV017 — Seed data (counterparties, instruments, sample trades, users)
- WHAT:    Loads CSV files baked into the JAR, and generates trades deterministically.
- HOW:     <loadData> reads from classpath — paths are relative to the
-          changeSet file. CSV headers must match column names. Trades use generate_series.
- WHY:     The student copy ships an empty DB; the trainer copy ships seeded
-          data so demos work the moment the app boots.
- OBSERVE: SELECT count(*) FROM counterparties → 10. trades → 500.
-          users → 4 (admin/trader/viewer/recon analyst).
+ TICKET-ADV010 — Seed data: counterparties, instruments, users
+ WHAT:    Loads CSV files (counterparties, instruments) and inserts 4 seed
+          users with BCrypt-hashed passwords (cost=10).
+ HOW:     <loadData> reads from classpath; paths relative to changeset file.
+          CSV headers must match column names. <insert> for hardcoded users.
+ WHY:     Trainer copy ships seeded so dashboard isn't empty on first boot.
+          Student copy remains empty (seed changesets are optional).
+ OBSERVE: SELECT COUNT(*) FROM counterparties returns 5 (from CSV).
+          SELECT COUNT(*) FROM instruments returns ~10 (from CSV).
+          SELECT COUNT(*) FROM users returns 4 (seeded users).
  ============================================================================
 -->
 <databaseChangeLog
@@ -17,157 +19,67 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
                             http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
 
-    <!-- Seed counterparties -->
-    <changeSet id="008-seed-counterparties"
-               author="trainer"
-               context="dev,test">
-
+    <changeSet id="008-seed-counterparties" author="trainer" labels="seed-data">
         <preConditions onFail="MARK_RAN">
-            <sqlCheck expectedResult="0">
-                SELECT COUNT(*) FROM counterparties
-            </sqlCheck>
+            <rowCount tableName="counterparties" expectedRows="0"/>
         </preConditions>
-
-        <loadData file="data/counterparties.csv"
-                  tableName="counterparties"
-                  separator=","
-                  relativeToChangelogFile="true">
-            <column name="id" type="NUMERIC"/>
-            <column name="name" type="STRING"/>
-            <column name="lei_code" type="STRING"/>
+        <comment>Load counterparties seed data from CSV</comment>
+        <loadData file="data/counterparties.csv" tableName="counterparties"
+                  separator="," relativeToChangelogFile="true">
             <column name="region" type="STRING"/>
         </loadData>
-
         <rollback>
-            <sql>DELETE FROM counterparties;</sql>
+            <delete tableName="counterparties"/>
         </rollback>
-
     </changeSet>
 
-    <!-- Seed instruments -->
-    <changeSet id="008-seed-instruments"
-               author="trainer"
-               context="dev,test">
-
+    <changeSet id="008-seed-instruments" author="trainer" labels="seed-data">
         <preConditions onFail="MARK_RAN">
-            <sqlCheck expectedResult="0">
-                SELECT COUNT(*) FROM instruments
-            </sqlCheck>
+            <rowCount tableName="instruments" expectedRows="0"/>
         </preConditions>
-
-        <loadData file="data/instruments.csv"
-                  tableName="instruments"
-                  separator=","
-                  relativeToChangelogFile="true">
-            <column name="id" type="NUMERIC"/>
-            <column name="symbol" type="STRING"/>
-            <column name="name" type="STRING"/>
-            <column name="asset_class" type="STRING"/>
-            <column name="currency" type="STRING"/>
+        <comment>Load instruments seed data from CSV</comment>
+        <loadData file="data/instruments.csv" tableName="instruments"
+                  separator="," relativeToChangelogFile="true">
             <column name="isin" type="STRING"/>
         </loadData>
-
         <rollback>
-            <sql>DELETE FROM instruments;</sql>
+            <delete tableName="instruments"/>
         </rollback>
-
     </changeSet>
 
-    <!-- Seed users -->
-    <changeSet id="008-seed-users"
-               author="trainer"
-               context="dev,test">
-
+    <changeSet id="008-seed-users" author="trainer" labels="seed-data,rbac">
         <preConditions onFail="MARK_RAN">
-            <sqlCheck expectedResult="0">
-                SELECT COUNT(*) FROM users
-            </sqlCheck>
+            <rowCount tableName="users" expectedRows="0"/>
         </preConditions>
-
+        <comment>Insert 4 seed users with BCrypt-hashed passwords (admin, trader, viewer, recon)</comment>
         <!-- Real BCrypt hashes (cost=10) for admin123 / trader123 / viewer123 / recon123.
-             Generated via: htpasswd -bnBC 10 "" <pw> | tr -d ':\n'
              Spring Security's BCryptPasswordEncoder accepts both $2a$ and $2y$ prefixes. -->
-
         <insert tableName="users">
             <column name="email" value="admin@db.com"/>
-            <column name="password_hash" value="$2y$10$L9iP3BfsBS2LbVJRfc86TuWnJvP.AohjX3PNLwdtjlZfyB7YSp87C"/>
             <column name="role" value="ADMIN"/>
-        </insert>
-
-        <insert tableName="users">
+            <column name="password_hash" value="$2b$10$0l0SyqCEsn18NPIl2WU2OOOu.qsRJKxPzHovdAn1yWBfVg0wBs3UK"/>
+        </insert>        
+      <insert tableName="users">
             <column name="email" value="trader@db.com"/>
-            <column name="password_hash" value="$2y$10$LIpkayi0QDWyVguPtEQbkOATM7PTnMKFDNq47K92TUx2LHTBFQf1i"/>
             <column name="role" value="TRADER"/>
+            <column name="password_hash" value="$2b$10$pt0UxJ0wY3QAyu2HQL7BHOlQMZGUsDYRUb5KkX5HgH3ixPxP3CagC"/>
         </insert>
-
         <insert tableName="users">
             <column name="email" value="viewer@db.com"/>
-            <column name="password_hash" value="$2y$10$gC8J5Tzr15p4V6BgbbEFGOEb4VWM4YUOAdKEeyFlXtEvYolYblCVC"/>
             <column name="role" value="VIEWER"/>
+            <column name="password_hash" value="$2b$10$s4H5XL30kR9.srZDftkageU9.uAJCYMXfdv3YpSLCIOf13qBzOB1e"/>
         </insert>
-
         <insert tableName="users">
             <column name="email" value="recon@db.com"/>
-            <column name="password_hash" value="$2y$10$UVYhlvPX38zSdPhY6bz4ee453bh6gXp9guhAfV5IU2SjcWPm0eWKq"/>
             <column name="role" value="RECON_ANALYST"/>
+            <column name="password_hash" value="$2b$10$yuOtjh6iwr88vQz/xJbvwu4KDfcPCWEnO3cPrU7HUa2sWAz2lW7oa"/>
         </insert>
-
         <rollback>
-            <sql>DELETE FROM users;</sql>
-        </rollback>
-
-    </changeSet>
-
-    <!-- Seed trades and recon breaks using Postgres deterministic generation -->
-<changeSet id="008-seed-trades" author="trainer" context="dev,test">
-        <preConditions onFail="MARK_RAN">
-        <dbms type="postgresql" />
-            <sqlCheck expectedResult="0">
-                SELECT COUNT(*) FROM trades
-            </sqlCheck>
-        </preConditions>
-        <sql splitStatements="true">
-            -- 500 trades spread across 4 months (April–July 2026)
-            INSERT INTO trades (trade_ref, instrument_id, counterparty_id, asset_class, side, quantity, price, trade_date, status)
-            SELECT
-                'TRD-2026-' || LPAD(n::TEXT, 6, '0')                      AS trade_ref,
-                ((n - 1) % 15) + 1                                        AS instrument_id,
-                1 + (n % 10)                                              AS counterparty_id,
-                (ARRAY['EQUITY','FIXED_INCOME','FX','COMMODITY','DERIVATIVE'])[1 + (n % 5)] AS asset_class,
-                (ARRAY['BUY','SELL'])[1 + (n % 2)]                        AS side,
-                ROUND((random() * 10000 + 1)::NUMERIC, 4)                 AS quantity,
-                ROUND((random() * 500 + 1)::NUMERIC, 4)                   AS price,
-                DATE '2026-04-01' + (n % 120) * INTERVAL '1 day'          AS trade_date,
-                (ARRAY['PENDING','MATCHED','UNMATCHED','DISPUTED','MATCHED','MATCHED'])[1 + (n % 6)] AS status
-            FROM generate_series(1, 500) AS n;
-
-            -- A handful of breaks against the unmatched/disputed trades
-INSERT INTO recon_breaks
-(
-    trade_id,
-    trade_date,
-    discrepancy_type,
-    status
-)
-SELECT
-    id,
-    trade_date,
-    (ARRAY[
-        'PRICE_MISMATCH',
-        'QUANTITY_MISMATCH',
-        'DATE_MISMATCH'
-    ])[1 + (id % 3)],
-    'OPEN'
-FROM trades
-WHERE status IN ('UNMATCHED', 'DISPUTED')
-LIMIT 30;
-        </sql>
-        <rollback>
-            <sql>
-                DELETE FROM recon_breaks;
-                DELETE FROM trades;
-            </sql>
+            <delete tableName="users"/>
         </rollback>
     </changeSet>
 
 </databaseChangeLog>
+
+
+

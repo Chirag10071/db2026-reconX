@@ -15,8 +15,9 @@ import org.springframework.stereotype.Component;
  *
  * WHAT:    Holds Micrometer instruments published to /actuator/prometheus.
  * HOW:     Counters / Distribution Summaries are constructed once in the
- *          constructor and stored as final fields. Gauges are "polled" —
- *          Micrometer holds a weak reference and calls the lambda on scrape.
+ *          constructor and stored as final fields. The Gauge is "polled" —
+ *          Micrometer holds a weak reference and calls the lambda on scrape,
+ *          so breakRepo must stay alive via this component's strong reference.
  * WHY:     Three different metric shapes matter:
  *            - Counter: monotonic count of events (created trades)
  *            - DistributionSummary: histogram of magnitudes (trade values)
@@ -24,11 +25,6 @@ import org.springframework.stereotype.Component;
  *
  * The TIMER for reconciliation duration lives as @Timed on
  * ReconciliationEngine.reconcile() (TICKET-ADV084) — not in this class.
- * ============================================================================
- *
- *  NOTE: A polled Gauge MUST hold a strong reference to its source object,
- *        otherwise it disappears on GC. Here breakRepo is captured by the
- *        Gauge.builder so the lifetime is tied to the registry.
  * ============================================================================
  */
 @Component
@@ -38,7 +34,7 @@ public class TradeMetrics {
     private final DistributionSummary tradeValue;
 
     public TradeMetrics(MeterRegistry registry, ReconBreakRepository breakRepo) {
-        this.tradeCreated = Counter.builder("trade_created")
+        this.tradeCreated = Counter.builder("trade_created_total")
                 .description("Total trades created")
                 .register(registry);
 
@@ -54,10 +50,12 @@ public class TradeMetrics {
                 .register(registry);
     }
 
+    /** TICKET-ADV083 */
     public void incrementTradeCreated() {
         tradeCreated.increment();
     }
 
+    /** TICKET-ADV086 */
     public void recordTradeValue(double value) {
         tradeValue.record(value);
     }

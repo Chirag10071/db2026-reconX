@@ -21,8 +21,8 @@ import org.springframework.stereotype.Component;
  * OBSERVE: After a POST /api/v1/trades, query audit_log -> one new row with
  *          the same eventId.
  *
- * HINT:    The consumer is on a DIFFERENT groupId from ReconciliationConsumer
- *          so Kafka delivers each message to both groups independently.
+ * HINT: The consumer is on a DIFFERENT groupId from ReconciliationConsumer
+ *       so Kafka delivers each message to both groups independently.
  * ============================================================================
  */
 @Component
@@ -31,11 +31,9 @@ public class AuditEventConsumer {
     private static final Logger log = LoggerFactory.getLogger(AuditEventConsumer.class);
     private final AuditLogRepository repo;
 
-    public AuditEventConsumer(AuditLogRepository repo) {
-        this.repo = repo;
-    }
+    public AuditEventConsumer(AuditLogRepository repo) { this.repo = repo; }
 
-    @KafkaListener(topics = KafkaTopicsConfig.TRADE_EVENTS, groupId = "audit-service")
+    @KafkaListener(topics = "trade-events", groupId = "audit-service")
     public void onTradeEvent(TradeEvent e) {
         repo.save(new AuditLogEntry(
                 e.eventId().toString(),

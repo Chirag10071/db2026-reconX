@@ -26,11 +26,11 @@ public class ReconciliationConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(ReconciliationConsumer.class);
 
-    @KafkaListener(topics = KafkaTopicsConfig.TRADE_EVENTS, groupId = "recon-service")
+    @KafkaListener(topics = "trade-events", groupId = "recon-service")
     public void onTradeEvent(TradeEvent event) {
         log.info("Recon-trigger received eventId={} ref={} type={}",
                 event.eventId(), event.tradeRef(), event.eventType());
-        // Enqueue a recon job here (do NOT reconcile inline — that would block
+        // enqueue a recon job (do NOT reconcile inline — that would block
         // the consumer thread and back up the partition).
     }
 }

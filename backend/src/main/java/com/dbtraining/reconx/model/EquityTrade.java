@@ -5,24 +5,6 @@ import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Objects;
 
-/**
- * ============================================================================
- * TICKET-ADV019 — EquityTrade with Builder pattern
- *
- * WHAT:    Concrete TradeType for equity (cash share) trades.
- * HOW:     Final class, all fields final, no setters. Construction is via the
- *          nested {@link Builder} which validates in {@link Builder#build()}.
- * WHY:     Eight required fields on a single constructor is unreadable at
- *          the call site. Builder gives named arguments, makes the validity
- *          check a single chokepoint, and the object stays immutable.
- * OBSERVE: Calling build() with a missing required field throws
- *          IllegalStateException — verified by EquityTradeTest.
- * HINT:    Same shape applied to FXTrade/BondTrade/DerivativeTrade.
- * ============================================================================
- *
- * TICKET-ADV028 — equals/hashCode from tradeRef (Object methods on a regular class)
- * TICKET-ADV030 — toString() omits PII, prints reference/symbol/qty/price/side
- */
 public final class EquityTrade implements TradeType {
 
     private final TradeRef tradeRef;
@@ -50,11 +32,7 @@ public final class EquityTrade implements TradeType {
     @Override public TradeRef tradeRef()    { return tradeRef; }
     @Override public LocalDate tradeDate()  { return tradeDate; }
     @Override public AssetClass assetClass(){ return AssetClass.EQUITY; }
-
-    /** Notional = quantity * price in the trade currency. */
-    @Override public Money notional() {
-        return new Money(quantity.multiply(price), currency);
-    }
+    @Override public Money notional()       { return new Money(quantity.multiply(price), currency); }
 
     public String instrumentSymbol() { return instrumentSymbol; }
     public BigDecimal quantity()     { return quantity; }
@@ -63,24 +41,21 @@ public final class EquityTrade implements TradeType {
     public Side side()               { return side; }
     public long counterpartyId()     { return counterpartyId; }
 
-    /** equals: two EquityTrades are equal iff their tradeRef is equal. */
     @Override
     public boolean equals(Object o) {
         return (o instanceof EquityTrade other) && tradeRef.equals(other.tradeRef);
     }
 
-    @Override public int hashCode() {
-        return tradeRef.hashCode();
-    }
+    @Override public int hashCode() { return tradeRef.hashCode(); }
 
+    // NOTE: deliberately omits counterpartyId (PII line for this codebase).
+    // Do not "fix" this by adding it back — see TICKET-ADV030.
     @Override
     public String toString() {
         return "EquityTrade[ref=%s, symbol=%s, qty=%s, price=%s %s, side=%s]"
-                .formatted(tradeRef, instrumentSymbol, quantity, price,
-                        currency.getCurrencyCode(), side);
+                .formatted(tradeRef, instrumentSymbol, quantity, price, currency.getCurrencyCode(), side);
     }
 
-    /** Fluent builder. Required fields validated in {@link #build()}. */
     public static final class Builder {
         private TradeRef tradeRef;
         private String instrumentSymbol;
@@ -101,6 +76,15 @@ public final class EquityTrade implements TradeType {
         public Builder tradeDate(LocalDate v)         { this.tradeDate = v;       return this; }
         public Builder counterpartyId(long v)         { this.counterpartyId = v;  return this; }
 
+        /**
+         * Build the immutable {@link EquityTrade}, validating that every
+         * required field is set and that all invariants hold.
+         *
+         * @return a fully-constructed, validated EquityTrade — never null.
+         * @throws NullPointerException  if any required field was not set.
+         * @throws IllegalStateException if quantity or price is not
+         *                                strictly positive.
+         */
         public EquityTrade build() {
             Objects.requireNonNull(tradeRef,         "tradeRef");
             Objects.requireNonNull(instrumentSymbol, "instrumentSymbol");

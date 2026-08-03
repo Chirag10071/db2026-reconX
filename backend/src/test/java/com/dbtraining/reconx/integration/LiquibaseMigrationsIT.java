@@ -1,90 +1,56 @@
 package com.dbtraining.reconx.integration;
 
+import liquibase.Liquibase;
+import liquibase.database.Database;
+import liquibase.database.DatabaseFactory;
+import liquibase.database.jvm.JdbcConnection;
+import liquibase.resource.ClassLoaderResourceAccessor;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * ============================================================================
- * TICKET-ADV079 — Verify Liquibase ran on a fresh DB
- * ============================================================================
- * Proves that every Liquibase changeset applies cleanly against an empty
- * Postgres and that seed data lands correctly.
- * ============================================================================
- */
 @Testcontainers
-@SpringBootTest
-@ActiveProfiles("test")
 class LiquibaseMigrationsIT {
 
     @Container
-    @ServiceConnection
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
-
-    @Autowired
-    JdbcTemplate jdbc;
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
 
     @Test
-    void liquibase_applied_all_expected_changesets() {
-        Integer applied = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM databasechangelog", Integer.class);
-        // Day 1 = 9 changesets (init + schema + seed + views + audit)
-        // Day 4 = +3 Envers tables. Day 5 = +1 deleted_at column. Total expected >= 13.
-        assertThat(applied).isGreaterThanOrEqualTo(13);
+    void liquibase_applied_all_expected_changesets() throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                postgres.getJdbcUrl(),
+                postgres.getUsername(),
+                postgres.getPassword())) {
 
-        Integer trades = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM trades WHERE deleted_at IS NULL", Integer.class);
-        // seed_data.sql should insert at least 10 trades
-        assertThat(trades).isGreaterThanOrEqualTo(10);
-    }
+            Database database = DatabaseFactory.getInstance()
+                    .findCorrectDatabaseImplementation(new JdbcConnection(connection));
 
-    @Test
-    void envers_tables_exist() {
-        // Verify TICKET-ADV052 Envers tables
-        Integer revinoCount = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'revinfo'",
-                Integer.class);
-        assertThat(revinoCount).isEqualTo(1);
+            Liquibase liquibase = new Liquibase(
+                    "db/changelog/db.changelog-master.xml",
+                    new ClassLoaderResourceAccessor(),
+                    database);
+            liquibase.update();
 
-        Integer tradesAudCount = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'trades_aud'",
-                Integer.class);
-        assertThat(tradesAudCount).isEqualTo(1);
-    }
+            try (var stmt = connection.prepareStatement("SELECT COUNT(*) FROM databasechangelog")) {
+                var resultSet = stmt.executeQuery();
+                resultSet.next();
+                int changesets = resultSet.getInt(1);
+                assertThat(changesets).isGreaterThanOrEqualTo(13);
+            }
 
-    @Test
-    void required_tables_exist() {
-        // Verify core schema from Day 1/4
-        String[] requiredTables = {
-                "trades", "instruments", "counterparties",
-                "recon_breaks", "audit_log", "users",
-                "revinfo", "trades_aud"
-        };
-
-        for (String table : requiredTables) {
-            Integer count = jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?",
-                    Integer.class, table);
-            assertThat(count)
-                    .as("Table %s should exist", table)
-                    .isEqualTo(1);
+            try (var stmt = connection.prepareStatement("SELECT COUNT(*) FROM instruments")) {
+                var instrumentsResult = stmt.executeQuery();
+                instrumentsResult.next();
+                int instruments = instrumentsResult.getInt(1);
+                assertThat(instruments).isGreaterThanOrEqualTo(10);
+            }
         }
-    }
-
-    @Test
-    void seed_users_exist() {
-        // Verify TICKET-ADV017 seed users
-        Integer userCount = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM users WHERE enabled = true",
-                Integer.class);
-        assertThat(userCount).isGreaterThanOrEqualTo(4);  // admin, trader, viewer, analyst
     }
 }

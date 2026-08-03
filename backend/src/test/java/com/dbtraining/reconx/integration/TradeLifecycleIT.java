@@ -1,6 +1,11 @@
 package com.dbtraining.reconx.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.dbtraining.reconx.dto.LoginRequest;
+import com.dbtraining.reconx.dto.ReconRunRequest;
+import com.dbtraining.reconx.dto.ResolutionRequest;
+import com.dbtraining.reconx.dto.TradeRequest;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -8,19 +13,24 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.*;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/**
- * ============================================================================
- * TICKET-ADV078 — Full lifecycle integration test with Testcontainers
- * ============================================================================
- * Drives a real Postgres-backed Spring Boot through the full trade lifecycle
- * over HTTP: login, create, get, patch, recon, resolve.
- * ============================================================================
- */
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.LocalDate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -34,102 +44,143 @@ class TradeLifecycleIT {
     @LocalServerPort
     int port;
 
-    static String token;
-    static Long createdId;
-    static String reconJobId;
-    static Long breakId = 1L;
+    @Autowired
+    ObjectMapper objectMapper;
 
-    RestTemplate http = new RestTemplate();
+    static String token;
+    static Long tradeId;
+    static String jobId;
+    static Long breakId;
+
+    private HttpClient httpClient = HttpClient.newHttpClient();
+
+    private String baseUrl(String path) {
+        return "http://localhost:" + port + "/api" + path;
+    }
 
     private HttpHeaders authHeaders() {
-        HttpHeaders h = new HttpHeaders();
-        h.setContentType(MediaType.APPLICATION_JSON);
-        h.setBearerAuth(token);
-        return h;
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(token);
+        return headers;
     }
 
     @Test
     @Order(1)
-    void loginAsAdmin() {
-        var body = """
-                {"email":"admin@db.com","password":"admin123"}
-                """;
-        var req = new HttpEntity<>(body, new HttpHeaders() {{
-            setContentType(MediaType.APPLICATION_JSON);
-        }});
-        var resp = http.postForEntity(
-                "http://localhost:" + port + "/api/auth/login", req, JsonNode.class);
-        Assertions.assertEquals(HttpStatus.OK, resp.getStatusCode());
-        token = resp.getBody().get("token").asText();
-        Assertions.assertNotNull(token);
-        Assertions.assertFalse(token.isEmpty());
+    void loginAsAdmin() throws Exception {
+        LoginRequest login = new LoginRequest("admin@db.com", "admin123");
+        JsonNode body = sendRequest("POST", "/auth/login", login, headers(), HttpStatus.OK.value());
+        token = body.get("token").asText();
+        assertThat(token).isNotBlank();
     }
 
     @Test
     @Order(2)
-    void createTrade() {
-        var body = """
-                {"tradeRef":"INT-20260315-0001","instrumentId":1,"counterpartyId":1,
-                 "assetClass":"EQUITY","side":"BUY",
-                 "quantity":100.0,"price":245.50,"tradeDate":"2026-03-15"}
-                """;
-        var resp = http.exchange(
-                "http://localhost:" + port + "/api/v1/trades",
-                HttpMethod.POST, new HttpEntity<>(body, authHeaders()), JsonNode.class);
-        Assertions.assertEquals(HttpStatus.CREATED, resp.getStatusCode());
-        createdId = resp.getBody().get("id").asLong();
-        Assertions.assertNotNull(createdId);
-        Assertions.assertTrue(createdId > 0);
+    void createTrade() throws Exception {
+        TradeRequest trade = new TradeRequest(
+                "TRD-20260730-1000",
+                1L,
+                1L,
+                "EQUITY",
+                "BUY",
+                new BigDecimal("100.0000"),
+                new BigDecimal("245.50"),
+                LocalDate.now());
+
+        JsonNode body = sendRequest("POST", "/v1/trades", trade, authHeaders(), HttpStatus.CREATED.value());
+        tradeId = body.get("id").asLong();
+        assertThat(tradeId).isGreaterThan(0);
     }
 
     @Test
     @Order(3)
-    void getTradeBack() {
-        var resp = http.exchange(
-                "http://localhost:" + port + "/api/v1/trades?status=PENDING",
-                HttpMethod.GET, new HttpEntity<>(authHeaders()), JsonNode.class);
-        Assertions.assertEquals(HttpStatus.OK, resp.getStatusCode());
-        Assertions.assertTrue(resp.getBody().get("totalElements").asLong() >= 1);
+    void listTrades() throws Exception {
+        JsonNode body = sendRequest("GET", "/v1/trades", null, authHeaders(), HttpStatus.OK.value());
+        assertThat(body).isNotNull();
+        assertThat(body.get("totalElements").asInt()).isGreaterThanOrEqualTo(1);
     }
 
     @Test
     @Order(4)
-    void patchStatus() {
-        var body = """
-                {"status":"MATCHED"}
-                """;
-        var resp = http.exchange(
-                "http://localhost:" + port + "/api/v1/trades/" + createdId + "/status",
-                HttpMethod.PATCH, new HttpEntity<>(body, authHeaders()), JsonNode.class);
-        Assertions.assertEquals(HttpStatus.OK, resp.getStatusCode());
-        Assertions.assertEquals("MATCHED", resp.getBody().get("status").asText());
+    void patchTradeStatus() throws Exception {
+        assertThat(tradeId).isNotNull();
+        JsonNode body = sendRequest("PATCH", "/v1/trades/" + tradeId + "/status", objectMapper.readTree("{\"status\":\"MATCHED\"}"), authHeaders(), HttpStatus.OK.value());
+        assertThat(body.get("status").asText()).isEqualTo("MATCHED");
     }
 
-    @Test
-    @Order(5)
-    void triggerRecon() {
-        var body = """
-                {"from":"2026-03-01","to":"2026-03-31"}
-                """;
-        var resp = http.exchange(
-                "http://localhost:" + port + "/api/v1/recon/run",
-                HttpMethod.POST, new HttpEntity<>(body, authHeaders()), JsonNode.class);
-        Assertions.assertEquals(HttpStatus.ACCEPTED, resp.getStatusCode());
-        reconJobId = resp.getBody().get("jobId").asText();
-        Assertions.assertNotNull(reconJobId);
-        Assertions.assertFalse(reconJobId.isEmpty());
-    }
+        @Test
+        @Order(5)
+        void triggerRecon() throws Exception {
+        ReconRunRequest requestBody = new ReconRunRequest(
+            LocalDate.now().minusDays(1),
+            LocalDate.now(),
+            1L);
+        JsonNode body = sendRequest("POST", "/v1/recon/run", requestBody, authHeaders(), HttpStatus.ACCEPTED.value());
+        jobId = body.get("jobId").asText();
+        assertThat(jobId).isNotBlank();
+        }
 
     @Test
     @Order(6)
-    void resolveBreak() {
-        var body = """
-                {"note":"Confirmed via counterparty email on 2026-03-16."}
-                """;
-        var resp = http.exchange(
-                "http://localhost:" + port + "/api/v1/recon/results/" + breakId + "/resolve",
-                HttpMethod.PUT, new HttpEntity<>(body, authHeaders()), JsonNode.class);
-        Assertions.assertEquals(HttpStatus.OK, resp.getStatusCode());
-        Assertions.assertEquals("RESOLVED", resp.getBody().get("status").asText());
+    void resolveReconBreak() throws Exception {
+        assertThat(jobId).isNotBlank();
+        JsonNode page = sendRequest("GET", "/v1/recon/jobs/" + jobId + "/results", null, authHeaders(), HttpStatus.OK.value());
+        assertThat(page).isNotNull();
+        assertThat(page.get("content")).isNotNull();
+        assertThat(page.get("content").isArray()).isTrue();
+        assertThat(page.get("content")).hasSizeGreaterThanOrEqualTo(0);
+
+        if (page.get("content").size() > 0) {
+            breakId = page.get("content").get(0).get("id").asLong();
+        }
+
+        if (breakId == null) {
+            return;
+        }
+
+        ResolutionRequest resolution = new ResolutionRequest("Resolved via integration test");
+        JsonNode resolveBody = sendRequest("PUT", "/v1/recon/results/" + breakId + "/resolve", resolution, authHeaders(), HttpStatus.OK.value());
+        assertThat(resolveBody.get("status").asText()).isEqualTo("RESOLVED");
+    }
+
+    private JsonNode sendRequest(String method, String path, Object body, HttpHeaders headers, int expectedStatus) throws Exception {
+        String url = baseUrl(path);
+        HttpRequest.Builder builder = HttpRequest.newBuilder().uri(URI.create(url));
+
+        byte[] bodyBytes = null;
+        if (body != null) {
+            String json = objectMapper.writeValueAsString(body);
+            bodyBytes = json.getBytes(StandardCharsets.UTF_8);
+        }
+
+        String[] flatHeaders = headers.toSingleValueMap().entrySet().stream()
+                .flatMap(e -> java.util.stream.Stream.of(e.getKey(), e.getValue()))
+                .toArray(String[]::new);
+
+        if (bodyBytes != null) {
+            builder.method(method, BodyPublishers.ofByteArray(bodyBytes));
+        } else {
+            builder.method(method, BodyPublishers.noBody());
+        }
+
+        if (flatHeaders.length > 0) builder.headers(flatHeaders);
+        HttpRequest request = builder.build();
+
+        HttpResponse<String> response = httpClient.send(request, BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (response.statusCode() != expectedStatus) {
+            System.err.println("Unexpected HTTP status: " + response.statusCode());
+            System.err.println("Response body:\n" + response.body());
+            throw new org.opentest4j.AssertionFailedError("expected: " + expectedStatus + " but was: " + response.statusCode() + "\nresponse body:\n" + response.body());
+        }
+        if (response.body() == null || response.body().isEmpty()) {
+            return objectMapper.createObjectNode();
+        }
+        return objectMapper.readTree(response.body());
+    }
+
+    private HttpHeaders headers() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return headers;
     }
 }

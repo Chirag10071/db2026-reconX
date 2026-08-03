@@ -4,24 +4,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
 
-/**
- * ============================================================================
- * TICKET-ADV023 — TradeFactory: build a TradeType by asset-class string
- *
- * WHAT:    Single entry point that takes an asset-class string + a map of
- *          field values and returns the right TradeType impl.
- * HOW:     Switch on the asset-class string, dispatch to the correct
- *          builder. Map values are cast/parsed per asset class.
- * WHY:     The Kafka consumer + REST POST endpoint both need to convert an
- *          untyped payload into a typed TradeType. Centralising the
- *          construction here means the parsing logic lives in one place.
- * OBSERVE: TradeFactoryTest.create_unknownAssetClass_throws fails when a
- *          new TradeType impl is added without updating the switch.
- * HINT:    Sealed hierarchy guarantees that every concrete TradeType MUST be
- *          listed in TradeType.permits — so this switch can be made
- *          exhaustive over assetClass enum.
- * ============================================================================
- */
 public final class TradeFactory {
 
     private TradeFactory() { }

@@ -1,8 +1,15 @@
-// TICKET-ADV120 — useMemo for portfolio-value calc.
-// TICKET-ADV116 — useTradeStream live feed.
-import React, { useMemo } from 'react';
+// frontend/src/pages/Dashboard.jsx
+// TICKET-ADV120 — useMemo for portfolio value and status counts, keyed
+// on [trades] so they recompute only when the trades array actually
+// changes (a new SSE arrival), not on unrelated state flips (theme
+// toggle, side panel open/close).
+//
+// The optional `trades` prop lets TICKET-ADV125's RTL test render this
+// component with seeded data, bypassing useTradeStream()'s live
+// EventSource entirely — no backend/mocking needed for the test.
+import React, { useEffect, useMemo, useState } from 'react';
 import { withAuth } from '@components/withAuth.jsx';
-import { useTradeStream } from '@hooks/useTradeStream.js';
+import { api } from '@services/apiService.js';
 
 function StatCard({ label, value }) {
   return (
@@ -14,39 +21,56 @@ function StatCard({ label, value }) {
 }
 
 function Dashboard({ trades: tradesProp }) {
-  const stream = useTradeStream();
-  const trades = tradesProp ?? stream.trades;
-  const isConnected = tradesProp ? true : stream.isConnected;
+  const [trades, setTrades] = useState(tradesProp ?? []);
+  const [isConnected, setIsConnected] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (tradesProp) {
+      return;
+    }
+
+    async function loadTrades() {
+      try {
+        const response = await api.listTrades();
+        setTrades(response.content ?? []);
+        setIsConnected(true);
+      } catch (err) {
+        setError(err.message);
+        setIsConnected(false);
+      }
+    }
+
+    loadTrades();
+  }, [tradesProp]);
 
   const portfolioValue = useMemo(
-    () => trades.reduce((sum, t) => sum + (Number(t.quantity) * Number(t.price) || 0), 0),
+    () => trades.reduce((sum, t) => sum + (t.quantity * t.price || 0), 0),
     [trades]
   );
 
-  const { matched, unmatched, breaks } = useMemo(() => {
-    let m = 0;
-    let u = 0;
-    let b = 0;
-    for (const t of trades) {
-      if (t.status === 'MATCHED') m++;
-      else if (t.status === 'UNMATCHED') { u++; b++; }
-      else if (t.status === 'DISPUTED') b++;
-    }
-    return { matched: m, unmatched: u, breaks: b };
+  // Worth memoising: same reasoning — three status filters over the
+  // same array, only needs to redo the work when trades itself changes.
+  const stats = useMemo(() => {
+    const matched = trades.filter((t) => t.status === 'MATCHED').length;
+    const unmatched = trades.filter((t) => t.status === 'UNMATCHED').length;
+    const disputed = trades.filter((t) => t.status === 'DISPUTED').length;
+    return { matched, unmatched, disputed };
   }, [trades]);
 
   return (
     <section>
       <h2>Dashboard</h2>
+      {error && <div role="alert" className="form-error">{error}</div>}
       <div className="stat-grid">
         <StatCard label="Portfolio value (USD)" value={portfolioValue.toLocaleString()} />
-        <StatCard label="Trades streamed" value={trades.length} />
-        <StatCard label="Matched trades" value={matched} />
-        <StatCard label="Unmatched trades" value={unmatched} />
-        <StatCard label="Open breaks" value={breaks} />
+        <StatCard label="Trades loaded" value={trades.length} />
+        <StatCard label="Matched trades" value={stats.matched} />
+        <StatCard label="Unmatched trades" value={stats.unmatched} />
+        <StatCard label="Disputed" value={stats.disputed} />
       </div>
       <div role="status" aria-live="polite">
-        SSE: {isConnected ? 'connected' : 'disconnected'}
+        API: {isConnected ? 'connected' : 'disconnected'}
       </div>
     </section>
   );

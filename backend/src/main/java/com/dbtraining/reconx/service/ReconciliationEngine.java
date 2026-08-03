@@ -11,7 +11,6 @@ import io.micrometer.core.annotation.Timed;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -19,89 +18,146 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * ============================================================================
- * TICKET-ADV033 — ReconciliationEngine using Streams (parallel matching)
- * TICKET-ADV037 — CompletableFuture: parallel recon by counterparty
- * TICKET-ADV047 — Edge cases: empty/single/all-mismatched inputs handled
- * TICKET-ADV084 — @Timed exports reconciliation_duration_seconds histogram
- *
- * WHAT:    Compares internal trades against external (counterparty) trades and
- *          returns a ReconResult per internal trade (MATCHED or BREAK).
- * HOW:     Index externals by tradeRef, then stream internals and look each
- *          up. CompletableFuture variant batches by counterparty for
- *          throughput on large books.
- * WHY:     This is the spine of the product. Everything else (REST API,
- *          Kafka consumers, dashboard) ultimately calls into here.
- * OBSERVE: Histogram appears at /actuator/prometheus under
- *          reconciliation_duration_seconds.
- * ============================================================================
+ * ReconciliationEngine — index externals for O(1) lookups, stream internals,
+ * and produce ReconResult per internal trade. Also provides a batched
+ * reconcileByCounterparty that runs each counterparty batch concurrently.
  */
 @Service
 public class ReconciliationEngine {
 
-    @Timed(value = "reconciliation.duration", description = "Wall time of reconcile()",
-           percentiles = {0.5, 0.95, 0.99}, histogram = true)
+    @Timed(
+            value = "reconciliation.duration",
+            description = "Wall time of reconcile()",
+            percentiles = {0.5, 0.95, 0.99},
+            histogram = true
+    )
     public List<ReconResult> reconcile(List<TradeType> internal,
                                        List<TradeType> external,
                                        ReconciliationRule rule) {
-        if (internal == null || internal.isEmpty()) return List.of();
-        List<TradeType> ext = external == null ? List.of() : external;
-        Map<String, TradeType> externalByRef = ext.stream()
+
+        // Guard: null or empty inputs → empty result list
+        if (internal == null || internal.isEmpty()) {
+            return List.of();
+        }
+
+        // Build external index (tradeRef -> TradeType). Treat null external as empty list.
+        Map<String, TradeType> externalByRef = (external == null ? List.<TradeType>of() : external)
+                .stream()
                 .collect(Collectors.toMap(
                         t -> t.tradeRef().value(),
                         Function.identity(),
-                        (a, b) -> a));
+                        (first, second) -> first // keep first on duplicates
+                ));
+
+        // Stream internals in parallel and match each one via constant-time lookup.
         return internal.parallelStream()
                 .map(in -> matchOne(in, externalByRef.get(in.tradeRef().value()), rule))
                 .toList();
     }
 
     /**
-     * TICKET-ADV037 — split by counterparty, reconcile each batch concurrently,
-     * combine into a single result list. Caller passes one external feed per
-     * counterparty (typical real-world shape).
+     * Reconcile by counterparty: inputs are lists containing many counterparties.
+     * We group each side by counterparty id and reconcile each counterparty in its own
+     * async task, then combine the results.
      */
-    public CompletableFuture<List<ReconResult>> reconcileByCounterparty(
-            Map<Long, List<TradeType>> internalByCp,
-            Map<Long, List<TradeType>> externalByCp,
-            ReconciliationRule rule) {
-        if (internalByCp == null || internalByCp.isEmpty()) {
-            return CompletableFuture.completedFuture(List.of());
+    public List<ReconResult> reconcileByCounterparty(List<TradeType> internal,
+                                                     List<TradeType> external,
+                                                     ReconciliationRule rule) {
+
+        if (internal == null || internal.isEmpty()) {
+            return List.of();
         }
-        Map<Long, List<TradeType>> ext = externalByCp == null ? Map.of() : externalByCp;
-        List<CompletableFuture<List<ReconResult>>> futures = internalByCp.entrySet().stream()
-                .map(e -> CompletableFuture.supplyAsync(
-                        () -> reconcile(e.getValue(), ext.getOrDefault(e.getKey(), List.of()), rule)))
+
+        // Group both sides by counterparty id (null external handled as empty)
+        Map<String, List<TradeType>> internalByCp = internal.stream()
+                .collect(Collectors.groupingBy(this::counterpartyIdOf));
+
+        Map<String, List<TradeType>> externalByCp = (external == null ? List.<TradeType>of() : external)
+                .stream()
+                .collect(Collectors.groupingBy(this::counterpartyIdOf));
+
+        // For each counterparty, reconcile in its own CompletableFuture
+        List<CompletableFuture<List<ReconResult>>> futures = internalByCp.entrySet()
+                .stream()
+                .map(entry -> CompletableFuture.supplyAsync(() ->
+                        reconcile(
+                                entry.getValue(),
+                                externalByCp.getOrDefault(entry.getKey(), List.of()),
+                                rule)))
                 .toList();
-        return CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]))
-                .thenApply(v -> futures.stream()
-                        .flatMap(f -> f.join().stream())
-                        .collect(Collectors.toCollection(ArrayList::new)));
+
+        // Wait for all and combine
+        CompletableFuture<Void> all =
+                CompletableFuture.allOf(futures.toArray(new CompletableFuture[0]));
+
+        return all.thenApply(v ->
+                        futures.stream()
+                                .flatMap(f -> f.join().stream())
+                                .toList())
+                .join();
     }
 
-    private ReconResult matchOne(TradeType internal, TradeType external, ReconciliationRule rule) {
+    private ReconResult matchOne(TradeType internal,
+                                 TradeType external,
+                                 ReconciliationRule rule) {
+
         String ref = internal.tradeRef().value();
+
         if (external == null) {
-            return ReconResult.breakResult(ref, "MISSING_EXTERNAL",
-                    "no external trade found for " + ref);
+            return ReconResult.breakResult(
+                    ref,
+                    "MISSING_EXTERNAL",
+                    "No matching external trade found"
+            );
         }
-        BigDecimal[] in  = priceQty(internal);
-        BigDecimal[] out = priceQty(external);
-        if (rule.matches(in[0], in[1], out[0], out[1])) {
+
+        BigDecimal[] internalValues = priceQty(internal);
+        BigDecimal[] externalValues = priceQty(external);
+
+        boolean matches = rule.matches(
+                internalValues[0],
+                internalValues[1],
+                externalValues[0],
+                externalValues[1]
+        );
+
+        if (matches) {
             return ReconResult.matched(ref);
         }
-        return ReconResult.breakResult(ref, "VALUE_MISMATCH",
-                "internal price=%s qty=%s vs external price=%s qty=%s"
-                        .formatted(in[0], in[1], out[0], out[1]));
+
+        return ReconResult.breakResult(
+                ref,
+                "VALUE_MISMATCH",
+                "internal=%s/%s external=%s/%s".formatted(
+                        internalValues[0],
+                        internalValues[1],
+                        externalValues[0],
+                        externalValues[1]
+                )
+        );
     }
 
-    /** TICKET-ADV018 — exhaustive switch over the sealed hierarchy. */
+    /**
+     * Exhaustive switch over the sealed TradeType hierarchy.
+     */
     private BigDecimal[] priceQty(TradeType t) {
         return switch (t) {
-            case EquityTrade e     -> new BigDecimal[]{e.price(),  e.quantity()};
-            case FXTrade fx        -> new BigDecimal[]{fx.fxRate(), fx.notionalCcy1()};
-            case BondTrade b       -> new BigDecimal[]{b.couponRate(), b.faceValue()};
+            case EquityTrade e -> new BigDecimal[]{e.price(), e.quantity()};
+            case FXTrade f -> new BigDecimal[]{f.fxRate(), f.notionalCcy1()};
+            case BondTrade b -> new BigDecimal[]{b.faceValue(), BigDecimal.ONE};
             case DerivativeTrade d -> new BigDecimal[]{d.strike(), d.quantity()};
+        };
+    }
+
+    /**
+     * Helper: get counterparty id for grouping.
+     */
+    private String counterpartyIdOf(TradeType t) {
+        return switch (t) {
+            case EquityTrade e -> Long.toString(e.counterpartyId());
+            case FXTrade f -> Long.toString(f.counterpartyId());
+            case BondTrade b -> Long.toString(b.counterpartyId());
+            case DerivativeTrade d -> Long.toString(d.counterpartyId());
         };
     }
 }
