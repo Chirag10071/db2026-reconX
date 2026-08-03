@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
+import com.dbtraining.reconx.security.JwtTokenProvider;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
@@ -35,13 +38,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Slice tests for TradeController security and RBAC.
  * ============================================================================
  */
-@WebMvcTest(TradeController.class)
+@WebMvcTest(controllers = TradeController.class)
+@TestPropertySource(properties = "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration,org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration")
 class TradeControllerWebMvcTest {
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @MockBean  private TradeService tradeService;
     @MockBean  private TradeMapper mapper;
+    @MockBean  private JwtTokenProvider jwtTokenProvider;
+    @MockBean  private JpaMetamodelMappingContext jpaMappingContext;
 
     private TradeRequest validRequest() {
         return new TradeRequest(
@@ -77,7 +83,7 @@ class TradeControllerWebMvcTest {
     @WithMockUser(roles = "TRADER")
     void testCreateTrade_authenticated_returns201() throws Exception {
         Trade trade = mockTradeWithId(42L);
-        when(tradeService.create(any(TradeRequest.class), anyString())).thenReturn(trade);
+        org.mockito.Mockito.doReturn(trade).when(tradeService).create(any(TradeRequest.class), any());
 
         mockMvc.perform(post("/v1/trades")
                         .contentType(MediaType.APPLICATION_JSON)
