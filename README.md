@@ -1,264 +1,231 @@
-# ReconX — Enterprise Trade Reconciliation Platform (Student Starter)
+# ReconX — Enterprise Trade Reconciliation Platform
 
-> Deutsche Bank — TDI 2026 Graduate Technical Training Programme
-> **Advanced Track (Intermediate-Hybrid)** | 10-Day Case Study | Version 1.0
+Near-production-grade trade reconciliation platform built for the Deutsche
+Bank TDI 2026 Advanced Track. Ops teams use it (in concept) to detect and
+resolve mismatches between internal trade records and external
+counterparty/custodian feeds in near-real-time — Java 25 / Spring Boot 3
+backend, React 19 frontend, Kafka event streaming, JWT-backed RBAC, and a
+CI/CD pipeline that ships Docker images to GHCR.
 
-This repository is the **starter scaffold** for the ReconX case study. Each day
-of the programme adds another layer to the system. By Day 10 you and your team
-will have built, dockerised, tested, and monitored a near-production-grade
-trade reconciliation platform with Kafka event streaming, JWT-backed RBAC, a
-React 19 dashboard, and a CI/CD pipeline that ships Docker images to GHCR.
-
----
-
-## What you will build
-
-A near-production-grade trade reconciliation platform used (in concept) by an
-Ops team to detect and resolve mismatches between internal trade records and
-external counterparty/custodian feeds — built across 10 days, 165 tickets.
-
-```
-       ┌──────────┐        ┌──────────────────────────┐        ┌────────────┐
-       │  React   │  HTTPS │  Spring Boot REST API    │  JDBC  │ PostgreSQL │
-       │ Frontend │ ─────▶ │  recon-service (Java 25) │ ─────▶ │  (Liqui-   │
-       │  + Vite  │        │  + Spring Security/JWT   │        │   base     │
-       └────┬─────┘        │  + Actuator/Micrometer   │        │   migs)    │
-            │              └────────┬─────────────────┘        └─────┬──────┘
-            │ SSE                   │  KafkaTemplate / @KafkaListener│
-            │                       ▼                                ▼
-            │              ┌──────────────────┐               ┌────────────┐
-            └──────────────│  Apache Kafka    │               │ recon_*    │
-                           │  trade-events    │               │ audit_log  │
-                           │  recon-results   │               │ mat. views │
-                           │  system-alerts   │               └────────────┘
-                           │  + DLQ topics    │
-                           └────────┬─────────┘
-                                    ▼
-                           ┌─────────────────────────┐
-                           │ ReconConsumer (auto-rec)│
-                           │ AuditConsumer (history) │
-                           │ AlertConsumer  (notify) │
-                           └─────────────────────────┘
-
-  /actuator/prometheus ─▶ Prometheus (scrape) ─▶ Grafana dashboards + alerts
-```
-
----
-
-## Repository layout
-
-```
-reconx-studentCopy/
-├── db/                            ← Day 1: standalone SQL assets
-│   ├── queries.sql                ← Analytical queries (window fns, CTEs, JSONB)
-│   ├── partitioning.sql           ← Monthly trade partitions
-│   └── erd.md                     ← Mermaid ER diagram
-│
-│   NOTE: Liquibase changelogs live on the JVM classpath at
-│         backend/src/main/resources/db/changelog/ — not here.
-│
-├── backend/                       ← Days 2-6, 9: Java 25 + Spring Boot 3 + Kafka
-│   ├── pom.xml
-│   ├── Dockerfile
-│   └── src/main/java/com/dbtraining/reconx/
-│       ├── ReconxApplication.java
-│       ├── model/                 ← Day 2-3: sealed TradeType hierarchy, value objects
-│       ├── repository/            ← Day 4-5: Spring Data JPA + Specifications
-│       ├── service/               ← Day 3-6: reconciliation engine, analytics
-│       ├── controller/            ← Day 5: REST API endpoints
-│       ├── dto/                   ← Request/response DTOs, TradeEvent, MapStruct mappers
-│       ├── exception/             ← Custom hierarchy + @RestControllerAdvice
-│       ├── config/                ← Swagger, JPA, Liquibase, Cache, Kafka config
-│       ├── security/              ← Day 5: JWT filter, RBAC
-│       ├── kafka/                 ← Day 9: producers, consumers, DLQ
-│       └── observability/         ← Day 6: custom Micrometer metrics
-│
-├── static-dashboard/              ← Day 7: vanilla HTML/CSS/JS (pre-React exercise)
-│   ├── dashboard.html
-│   ├── trades.html
-│   ├── recon.html
-│   ├── css/style.css
-│   └── js/*.js
-│
-├── frontend/                      ← Day 8-9: React 19 + Vite recon-ui
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── Dockerfile
-│   └── src/
-│       ├── App.jsx
-│       ├── components/            ← DataTable (compound), TradeRow, StatCard, …
-│       ├── hooks/                 ← useWebSocket, useTradeStream, useDebouncedSearch
-│       ├── context/               ← ThemeProvider, AuthProvider
-│       ├── services/              ← apiService.js
-│       └── pages/                 ← Dashboard, Trades, Login, AddTrade
-│
-├── monitoring/                    ← Day 6 + 10: Prometheus / Grafana
-│   ├── prometheus/prometheus.yml
-│   └── grafana/provisioning/
-│
-├── .github/workflows/ci.yml       ← Day 10: GitHub Actions pipeline
-├── docker-compose.yml             ← Day 10: 7-service stack
-├── .env.example                   ← Sample environment variables
-└── student-guides/                ← What you read each day
-```
-
-The full per-day walkthrough lives in
-[`./student-guides/`](./student-guides/README.md).
-**Read [`student-guides/day0/README.md`](./student-guides/day0/README.md)
-before you start.**
-
----
-
-## Prerequisites
-
-- **Java 25** (Temurin recommended — the Advanced Track uses sealed classes, records, virtual threads where they fit)
-- **Maven 3.9+**
-- **Node.js 20+** and npm
-- **Docker Desktop** (allocate ≥ 6 GB RAM — Kafka + Postgres + Prometheus + Grafana is heavier than Intermediate)
-- **PostgreSQL 16** client tools (or use the bundled Docker container)
-- **Git**
-- IDE: IntelliJ IDEA Ultimate (backend) + VS Code (frontend) recommended
-
----
-
-## Quick start (after Day 4)
+## Quick start
 
 ```bash
-# 1. Bring up infrastructure (Postgres + Kafka + Prometheus + Grafana + Kafdrop)
-docker compose up -d postgres kafka zookeeper prometheus grafana kafdrop
-
-# 2. Run the backend (Liquibase runs migrations automatically on startup)
-cd backend
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
-
-# 3. Run the frontend
-cd ../frontend
-npm install
-npm run dev
-
-# 4. Open
-# - Swagger UI:      http://localhost:8080/swagger-ui.html
-# - Frontend:        http://localhost:5173
-# - Prometheus:      http://localhost:9090
-# - Grafana:         http://localhost:3000   (admin / admin)
-# - Kafdrop:         http://localhost:9000
-# - Actuator health: http://localhost:8080/actuator/health
+echo $GHCR_PAT | docker login ghcr.io -u <gh-username> --password-stdin
+docker compose pull
+docker compose up -d
 ```
 
-### Default credentials (dev profile only, after you implement Day 5)
+Open http://localhost:5173 and log in as `trader@db.com / trader123`.
 
-| Role          | Username        | Password     |
-|---------------|-----------------|--------------|
-| ADMIN         | `admin@db.com`  | `admin123`   |
-| TRADER        | `trader@db.com` | `trader123`  |
-| VIEWER        | `viewer@db.com` | `viewer123`  |
-| RECON_ANALYST | `recon@db.com`  | `recon123`   |
+## Table of contents
 
-JWT issued from `POST /api/auth/login` is valid for 60 minutes. Refresh tokens
-live in HttpOnly cookies for 7 days.
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [API documentation](#api-documentation)
+- [Monitoring](#monitoring)
+- [Kafka topics](#kafka-topics)
+- [Load test results](#load-test-results)
+- [CI/CD pipeline](#cicd-pipeline)
+- [Deploy runbook](#deploy-runbook)
+- [Default credentials](#default-credentials)
+- [Troubleshooting](#troubleshooting)
+- [Final demo](#final-demo-day-10)
+- [Team](#team)
 
----
+## Architecture
 
-## Deploy to the demo laptop (Day 10)
+Three C4 levels — Context, Container, Component. Full source lives in
+[`db/diagrams/architecture.md`](db/diagrams/architecture.md) (ADV160).
 
-The deploy story is **GitHub Actions builds + pushes Docker images to GHCR;
-the demo laptop pulls them and runs the full stack via `docker compose up`.**
-No cloud hosting, no PaaS — the demo laptop *is* the deploy target.
+### System Context
+
+![C4 Context diagram — ReconX](docs/images/c4-context.png)
+
+### Containers
+
+![C4 Container diagram — ReconX](docs/images/c4-container.png)
+
+### Components (recon-service API)
+
+![C4 Component diagram — recon-service API](docs/images/c4-component.png)
+
+> Mermaid source for all three diagrams lives in
+> [`db/diagrams/architecture.md`](db/diagrams/architecture.md). Regenerate
+> these PNGs from there (mermaid.live export) if the architecture changes.
+
+## Tech stack
+
+- **Data:** PostgreSQL 16, Liquibase-managed migrations
+- **Application:** Java 25, Spring Boot 3, Spring Security (JWT + RBAC)
+- **Messaging:** Apache Kafka (3 topics + DLQ per topic)
+- **UI:** React 19, Vite, SSE live feed
+- **Observability:** Prometheus, Grafana
+
+## API documentation
+
+Swagger UI: `<backend-url>/swagger-ui.html`
+
+> ⚠️ Placeholder — swap in the live URL once the backend is deployed for the
+> demo (check the actual port in `application.yml` / `docker-compose.yml`
+> before publishing this link).
+
+## Monitoring
+
+Prometheus scrapes `/actuator/prometheus` every 15s; Grafana dashboards are
+pre-provisioned (request rate, latency, break count). Dashboard screenshots
+were explicitly marked skip/optional by the instructor for this cohort, so
+none are included here — this is a deliberate scope decision, not a missing
+deliverable.
+
+## Kafka topics
+
+| Topic | Purpose |
+|--------|---------|
+| `trade-events` | Trades published by the API on commit |
+| `recon-results` | Match/break results from the reconciliation engine |
+| `system-alerts` | Operational alerts |
+| DLQ (per topic) | Dead-letter queue for failed consumption |
+
+## CI/CD pipeline
+
+![CI/CD pipeline — ReconX](docs/images/cicd-pipeline.png)
+
+On every push to `develop`: lint → unit/integration tests (Testcontainers)
+→ JaCoCo gate (≥85% line coverage) → Liquibase changelog validate → Docker
+build (backend + frontend) → push to GHCR tagged `sha` and `latest`. A
+failed coverage gate blocks the PR. Tagging `v1.0.0` on `main` triggers a
+separate rebuild that pushes the same images tagged `v1.0.0`.
+
+## Deploy runbook
 
 ```bash
-# One-time on the demo laptop (uses a GitHub PAT with read:packages scope):
-echo "<your-PAT>" | docker login ghcr.io -u <gh-username> --password-stdin
-
-# Each deploy:
-docker compose pull        # fetches the latest CI-tested images from GHCR
-docker compose up -d       # brings up all 7 services
+echo $GHCR_PAT | docker login ghcr.io -u <gh-username> --password-stdin
+docker compose pull
+docker compose up -d
 ```
 
-Full walkthrough: [`student-guides/day10/README.md`](./student-guides/day10/README.md).
+## Default credentials
 
----
+> Dev profile only — never use these outside local/demo environments.
 
-## How to read the TODOs in this codebase
+| Role | Username | Password |
+|------|----------|----------|
+| ADMIN | admin@db.com | admin123 |
+| TRADER | trader@db.com | trader123 |
+| VIEWER | viewer@db.com | viewer123 |
+| RECON_ANALYST | recon@db.com | recon123 |
 
-Every place you must write code has a comment block that looks like this:
+## Troubleshooting
 
-```java
-// ============================================================================
-// TICKET-ADV019 — Build EquityTrade with the Builder pattern
-//
-// WHAT:    A concrete EquityTrade record/class that extends Trade and is
-//          constructed via an immutable builder.
-// HOW:     Use a static inner Builder with fluent setters returning `this`;
-//          build() validates and returns an EquityTrade. Mark final fields.
-// WHY:     Builder pattern keeps the call-site readable for trades with 8+
-//          fields and gives us a single place to enforce invariants.
-// OBSERVE: A trade missing required fields throws IllegalStateException at
-//          build(), NOT at field-set time. Verify with the unit test in
-//          EquityTradeTest.builder_missingPrice_throws.
-// HINT:    See ../model/FXTrade.java for the same pattern applied to a
-//          two-currency trade.
-// ============================================================================
-```
-
-Below each block the method body is replaced with `// TODO(TICKET-IHxxx)` and
-either an `UnsupportedOperationException` or a minimal placeholder return.
-Your job is to remove the TODO and implement the body.
-
-API versioning note: new breaking changes should ship under a new `/api/v{n}/`
-segment, while the previous version remains available until its `Sunset` date.
-This keeps older clients working during a migration window and makes
-deprecated endpoints explicit.
-
-The full ticket text, acceptance criteria, and step-by-step hints live in the
-matching day's README under [`./student-guides/`](./student-guides/README.md).
-
----
-
-## Daily flow
-
-| Day | Theme | New Tickets | Headline new-2026 topic |
-|----:|-------|-------------|--------------------------|
-| 0   | Introduction & onboarding | — | — |
-| 1   | PostgreSQL + Liquibase Deep Dive | ADV001–ADV017 | ★ Liquibase, ★ AI for ADR |
-| 2   | Java OOP + sealed classes + SOLID | ADV018–ADV032 | sealed-class trade hierarchy |
-| 3   | Functional Java + JUnit 5 + Testcontainers | ADV033–ADV047 | parallel recon with CompletableFuture |
-| 4   | Spring Boot enterprise setup | ADV048–ADV062 | multi-module Maven, Hibernate Envers, MapStruct |
-| 5   | REST + JWT + RBAC + Testcontainers tests | ADV063–ADV080 | API versioning |
-| 6   | Caching + Prometheus + Grafana | ADV081–ADV097 | ★ Observability deep dive |
-| 7   | HTML5 + CSS Grid + SSE feed + ARIA | ADV098–ADV110 | ★ live SSE trade feed |
-| 8   | JS ES6+ + React patterns (HOC, hooks, RHF) | ADV111–ADV125 (+ ADV127 stretch) | React performance profiling |
-| 9   | React Context + Kafka multi-topic + DLQ | ADV128–ADV145 | ★ Kafka deep dive, event sourcing |
-| 10  | Docker (7-svc) + GH Actions + load test + demo | ADV146–ADV165 | ★ Liquibase-in-CI, ★ AI in DevOps |
-
----
-
-## Branching
-
-Use **GitFlow**:
-
-```
-main      ← only release tags (v1.0.0 at end of Day 10)
-develop   ← integration branch — your team merges here
-feature/* ← one branch per ticket (e.g. feature/ADV019-equity-builder)
-```
-
-Open a Pull Request from each `feature/*` branch into `develop`. Two approvals
-required before merge (advanced track convention — Intermediate only required
-one).
-
----
+- **Port conflicts:** Confirm nothing else is using ports 5173 (frontend), the backend port, 9090 (Prometheus), 3000 (Grafana), or 9000 (Kafdrop).
+- **GHCR authentication failures:** Run `docker login ghcr.io` again using a Personal Access Token (PAT) with `read:packages` permission.
+- **Kafka listener issues:** Verify that `advertised.listeners` matches how clients connect (host machine vs Docker network).
 
 ## Final demo (Day 10)
 
-A 20-minute end-to-end walkthrough:
+### Runtime architecture
 
-| Minutes | Content |
-|--------:|---------|
-| 3       | Problem statement + C4 architecture diagram |
-| 8       | Live demo: JWT login → post trade → Kafka event → auto-recon → resolve break → Grafana metric ticks |
-| 5       | Code walkthrough (one feature each team member is proud of) |
-| 4       | Q&A |
+```mermaid
+graph TD
 
----
+USER[User / Operations Team]
 
-## Good luck — and ask your instructors anything 🏦
+FRONTEND[React 19 Frontend]
+BACKEND[Spring Boot Recon Service]
+
+POSTGRES[(PostgreSQL + Liquibase)]
+
+KAFKA[Apache Kafka]
+
+RECON[Recon Consumer]
+AUDIT[Audit Consumer]
+ALERT[Alert Consumer]
+
+PROM[Prometheus]
+GRAFANA[Grafana Dashboard]
+
+USER --> FRONTEND
+FRONTEND --> BACKEND
+
+BACKEND --> POSTGRES
+
+BACKEND --> KAFKA
+
+KAFKA --> RECON
+KAFKA --> AUDIT
+KAFKA --> ALERT
+
+BACKEND --> PROM
+PROM --> GRAFANA
+```
+
+The runtime architecture represents the ReconX application flow:
+
+- React frontend communicates with Spring Boot REST APIs.
+- Backend manages trades, reconciliation, security, and persistence.
+- PostgreSQL stores application data through Liquibase migrations.
+- Kafka handles asynchronous trade events.
+- Consumers process reconciliation, audit, and alert workflows.
+- Prometheus and Grafana provide monitoring and visualization.
+
+### CI/CD + Deploy flow
+
+```mermaid
+graph LR
+
+DEV[Developer]
+
+GIT[GitHub Repository]
+
+PR[Pull Request]
+
+CI[GitHub Actions]
+
+LINT[Checkstyle]
+
+TEST[JUnit Tests]
+
+COVERAGE[JaCoCo Coverage Gate]
+
+DOCKER[Docker Build]
+
+GHCR[GitHub Container Registry]
+
+DEMO[Demo Laptop]
+
+DEV --> GIT
+GIT --> PR
+
+PR --> CI
+
+CI --> LINT
+CI --> TEST
+CI --> COVERAGE
+CI --> DOCKER
+
+DOCKER --> GHCR
+
+GHCR --> DEMO
+
+DEMO --> STACK[Docker Compose 7 Services]
+```
+
+The CI/CD pipeline validates every change through:
+
+- Checkstyle static analysis
+- Automated unit and integration tests
+- JaCoCo coverage enforcement
+- Docker image creation
+- GitHub Container Registry (GHCR) publishing
+- Demo laptop deployment
+
+A 20-minute end-to-end walkthrough demonstrates the complete ReconX workflow from trade creation through reconciliation, monitoring, and deployment.
+
+## Team
+
+See [`docs/retrospective.md`](docs/retrospective.md) for the full team retrospective.
+
+- Lead: Avani
+- Backend: Vigna (API/controllers), Nandini (Kafka/reconciliation)
+- Frontend: Shubhang
+- DevOps/CI: Gaurav
